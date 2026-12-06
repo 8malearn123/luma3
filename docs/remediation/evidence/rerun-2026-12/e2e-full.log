@@ -1,0 +1,185 @@
+
+> luma@0.1.0 test:e2e /home/user/luma3
+> playwright test
+
+[2m[WebServer] [22mTurbopack build encountered 1 warning:
+[2m[WebServer] [22m./src/server/infra/storage.ts:69:83
+[2m[WebServer] [22m[1m[33mWarning[39m: Dynamic filesystem access causes tracing of the whole project[22m
+[2m[WebServer] [22m  [90m67 |[0m ...
+[2m[WebServer] [22m  [90m68 |[0m ...
+[2m[WebServer] [22m[33m[1m>[0m [90m69 |[0m ...[36mnew[0m [33mLocalStorage[0m(path.resolve(process.cwd(), env().[33mSTORAGE_LOCAL_DIR[0m));
+[2m[WebServer] [22m  [90m   |[0m                     [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[2m[WebServer] [22m  [90m70 |[0m ...
+[2m[WebServer] [22m  [90m71 |[0m ...
+[2m[WebServer] [22m  [90m72 |[0m ...
+[2m[WebServer] [22m
+[2m[WebServer] [22mStatic analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+[2m[WebServer] [22mThis is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+[2m[WebServer] [22mThis can slow down deployments or lead to failures when size limits are exceeded.
+[2m[WebServer] [22mTo resolve this, you can
+[2m[WebServer] [22m- make sure the path is statically scoped to some subfolder, for example [32mpath.join(process.cwd(), 'data', bar)[39m, or
+[2m[WebServer] [22m- only use them in development, or
+[2m[WebServer] [22m- opt out by adding an ignore comment to the highlighted call: [32mpath.resolve(/*turbopackIgnore: true*/ ...)[39m, or
+[2m[WebServer] [22m- remove them.
+[2m[WebServer] [22m
+[2m[WebServer] [22mImport traces:
+[2m[WebServer] [22m  App Route:
+[2m[WebServer] [22m    ./src/server/infra/storage.ts
+[2m[WebServer] [22m    ./src/app/api/v1/media/[id]/route.ts
+[2m[WebServer] [22m
+[2m[WebServer] [22m  Server Component:
+[2m[WebServer] [22m    ./src/server/infra/storage.ts
+[2m[WebServer] [22m    ./src/server/domains/marketplace/listing.ts
+[2m[WebServer] [22m    ./src/server/domains/marketplace/index.ts
+[2m[WebServer] [22m    ./src/app/s/[slug]/layout.tsx
+[2m[WebServer] [22m
+[2m[WebServer] [22m
+[migrate] applying 0001_foundation.sql
+[migrate] applying 0002_identity_tenancy.sql
+[migrate] applying 0003_catalog_staff.sql
+[migrate] applying 0004_customers_booking.sql
+[migrate] applying 0005_commerce_payments_finance.sql
+[migrate] applying 0006_loyalty_gifts_memberships.sql
+[migrate] applying 0007_builder.sql
+[migrate] applying 0008_policy.sql
+[migrate] applying 0009_marketing_ai_analytics.sql
+[migrate] applying 0010_hardening.sql
+[migrate] applying 0011_null_tenant_inserts.sql
+[migrate] applying 0012_reference_plans.sql
+[migrate] applying 0013_settings_policy_confirmation.sql
+[migrate] applying 0014_asset_lookup.sql
+[migrate] applying 0015_notifications_read.sql
+[migrate] applying 0016_booking_revisions.sql
+[migrate] applying 0017_payments_sandbox.sql
+[migrate] applying 0018_groups_waitlist.sql
+[migrate] applying 0019_loyalty_gifts.sql
+[migrate] applying 0020_finance_docs.sql
+[migrate] applying 0021_platform_notifications.sql
+[migrate] applying 0022_conversion_sessions.sql
+[migrate] applying 0023_conventions_keep_revocations.sql
+[migrate] applying 0024_platform_evidence_access.sql
+[migrate] applying 0025_stored_files.sql
+[migrate] applying 0026_periodic_runs.sql
+[migrate] applying 0100_builder_publishing.sql
+[migrate] applying 0200_commerce_operations.sql
+[migrate] applying 0300_policy_customers.sql
+[migrate] applying 0400_marketing_analytics_ext.sql
+[migrate] applying 0500_platform_admin.sql
+[migrate] applying 0600_payroll.sql
+[migrate] applying 0600_stock_counts.sql
+[migrate] applying 0610_hr.sql
+[migrate] applying 0620_marketplace.sql
+[migrate] applying 0630_platform_admin_ext.sql
+[migrate] applying 0640_customer_experience.sql
+[migrate] applying 0650_business_dashboard.sql
+[migrate] applying 0660_expert_experience.sql
+[migrate] applying 0700_loom_core.sql
+[migrate] applying 0710_loom_planner.sql
+[migrate] applying 0720_loom_radar.sql
+[migrate] applying 0730_loom_memory.sql
+[migrate] applying 0740_loom_models.sql
+[migrate] applying 0750_loom_connectors.sql
+[migrate] applying 0800_inventory_locations.sql
+[migrate] applying 0801_inventory_plan_features.sql
+[migrate] applying 0810_workspace_hosting.sql
+[migrate] applying 0830_shop_payment_paths.sql
+[migrate] applying 0840_finance_summary_export.sql
+[migrate] applying 0841_workspace_linked_staff_guard.sql
+[migrate] applying 0870_loom_export_commission_reversals.sql
+[migrate] applying 0871_customer_bookings_staff_en.sql
+[migrate] applying 0872_demo_rename_rawsha.sql
+[migrate] applied 54 migration(s)
+Seeded: 108 historical bookings, businesses noura-salon & lamar-makeup.
+Demo credentials written to ./.e2e/credentials.json (gitignored).
+
+Running 77 tests using 1 worker
+
+  ✓   1 [desktop] › tests/e2e/booking-journey.spec.ts:10:1 › a selection made before signing in survives sign-in and is re-validated (2.6s)
+  ✓   2 [desktop] › tests/e2e/booking-journey.spec.ts:24:1 › customer books from the published storefront and pays in the sandbox; confirmation comes from the server (3.5s)
+  ✓   3 [desktop] › tests/e2e/booking-journey.spec.ts:50:1 › a signed-out visitor is sent to sign in before reserving, never shown another customer's data (826ms)
+  ✓   4 [desktop] › tests/e2e/booking-journey.spec.ts:55:1 › staff role boundaries: a specialist cannot open finance; a customer cannot reach the platform admin (3.0s)
+  ✓   5 [desktop] › tests/e2e/booking-journey.spec.ts:71:1 › owner sees the dashboard overview for her business (1.4s)
+  ✓   6 [desktop] › tests/e2e/builder-autosave.spec.ts:36:1 › autosave retries on reconnect without a click (3.7s)
+  ✓   7 [desktop] › tests/e2e/builder-autosave.spec.ts:51:1 › a concurrent edit asks: load latest or keep mine — keeping mine overwrites, nothing silently lost (6.9s)
+  ✓   8 [desktop] › tests/e2e/builder-autosave.spec.ts:74:1 › a component turned off by the platform is greyed in the Library with its reason (1.3s)
+  ✓   9 [desktop] › tests/e2e/dark-mode.spec.ts:127:1 › owner dashboard: dark tokens, AA text and no overflow on every main screen (37.1s)
+  ✓  10 [desktop] › tests/e2e/dark-mode.spec.ts:138:1 › freelancer dashboard and workspace page (9.3s)
+  ✓  11 [desktop] › tests/e2e/dark-mode.spec.ts:145:1 › customer account (10.7s)
+  ✓  12 [desktop] › tests/e2e/dark-mode.spec.ts:152:1 › auth pages follow the theme (8.9s)
+  ✓  13 [desktop] › tests/e2e/dark-mode.spec.ts:156:1 › platform admin (after MFA) (20.8s)
+  ✓  14 [desktop] › tests/e2e/dark-mode.spec.ts:171:1 › the storefront and marketing site stay light even with dark chosen (1.1s)
+  ✓  15 [desktop] › tests/e2e/dashboard-smoke.spec.ts:10:1 › owner dashboard pages render without errors (26.4s)
+  ✓  16 [desktop] › tests/e2e/dashboard-smoke.spec.ts:24:1 › specialist portal shows her own day without money fields (2.1s)
+  ✓  17 [desktop] › tests/e2e/dashboard-smoke.spec.ts:35:1 › platform staff pass a WhatsApp code before using the admin area (1.7s)
+  ✓  18 [desktop] › tests/e2e/dashboard-smoke.spec.ts:47:1 › customer account pages render (2.9s)
+  ✓  19 [desktop] › tests/e2e/group-sessions.spec.ts:13:1 › customer finds group sessions in the storefront navigation, books a seat and pays online; the owner sees the seat (4.8s)
+  ✓  20 [desktop] › tests/e2e/hosting-journey.spec.ts:92:1 › salon creates, edits and publishes a space with add-ons entirely in the UI (1.5s)
+  ✓  21 [desktop] › tests/e2e/hosting-journey.spec.ts:138:1 › expert searches, sees the price breakdown, books and pays in the sandbox (2.4s)
+  ✓  22 [desktop] › tests/e2e/hosting-journey.spec.ts:176:1 › expert places a client appointment inside the confirmed space; the salon sees none of it (951ms)
+  ✓  23 [desktop] › tests/e2e/hosting-journey.spec.ts:201:1 › check-in with the reception code, a material add-on approved by the salon, check-out (1.8s)
+  ✓  24 [desktop] › tests/e2e/hosting-journey.spec.ts:221:1 › the settlement is visible on both sides, dues are paid, and both finance reports include hosting (3.7s)
+  ✓  25 [desktop] › tests/e2e/hosting-journey.spec.ts:256:1 › the hosting screens fit a 375 px phone without horizontal scrolling (879ms)
+  ✓  26 [desktop] › tests/e2e/inventory-recipe.spec.ts:29:1 › seeded stock comes from opening movements that reconcile with the ledger (LUMA-AUDIT-036) (61ms)
+  ✓  27 [desktop] › tests/e2e/inventory-recipe.spec.ts:57:1 › owner completes a manicure on the station-linked chair: the recipe is deducted once from the station (3.9s)
+  ✓  28 [desktop] › tests/e2e/inventory-recipe.spec.ts:130:1 › manual issue retried after a lost response posts once (LUMA-AUDIT-011: one Idempotency-Key per operation) (1.7s)
+  ✓  29 [desktop] › tests/e2e/invite-journey.spec.ts:22:1 › staff invitation: owner invites, invitee signs in from the link and joins with the role (3.2s)
+  ✓  30 [desktop] › tests/e2e/loom-and-expert.spec.ts:19:1 › Loom: primary tabs first, analysis status is real and an analysis completes through the worker (11.3s)
+  ✓  31 [desktop] › tests/e2e/loom-and-expert.spec.ts:42:1 › Loom: plans and opportunities show business labels, formatted money and English names (2.1s)
+  ✓  32 [desktop] › tests/e2e/loom-and-expert.spec.ts:73:1 › Loom: converting an opportunity already in the plan does not duplicate it (2.9s)
+  ✓  33 [desktop] › tests/e2e/loom-and-expert.spec.ts:101:1 › freelancer: own schedule is editable, team-admin areas hidden, hidden pages say not available (3.5s)
+  ✓  34 [desktop] › tests/e2e/loyalty-orders.spec.ts:44:1 › owner enables the loyalty programme (1 point per SAR paid, reverse on refund) (292ms)
+  ✓  35 [desktop] › tests/e2e/loyalty-orders.spec.ts:57:1 › customer buys a product online; points are earned only when the owner marks it collected (4.3s)
+  ✓  36 [desktop] › tests/e2e/loyalty-orders.spec.ts:98:1 › a full refund of the order reverses the points (365ms)
+  ✓  37 [desktop] › tests/e2e/platform-policies.spec.ts:63:1 › a password-only platform session gets mfa_required; TOTP enrolment opens the admin area (5.8s)
+  ✓  38 [desktop] › tests/e2e/platform-policies.spec.ts:89:1 › businesses, plans and integrations render for the platform owner; providers report their real status (2.2s)
+  ✓  39 [desktop] › tests/e2e/platform-policies.spec.ts:110:1 › policies: create a LUMA criterion; the escalations list renders (4.7s)
+  ✓  40 [desktop] › tests/e2e/platform-policies.spec.ts:147:1 › LUMA decision (step-up) → customer appeals from /account/policy → reviewer accepts → decision revoked (15.0s)
+  ✓  41 [desktop] › tests/e2e/platform-policies.spec.ts:189:1 › a second LUMA decision is ended early with a reason (8.7s)
+  ✓  42 [desktop] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: / (705ms)
+  ✓  43 [desktop] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /pricing (789ms)
+  ✓  44 [desktop] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /s/noura-salon (821ms)
+  ✓  45 [desktop] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /s/noura-salon/services (871ms)
+  ✓  46 [desktop] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /s/noura-salon/booking (575ms)
+  ✓  47 [desktop] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /s/lamar-makeup (743ms)
+  ✓  48 [desktop] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /auth/login (664ms)
+  ✓  49 [desktop] › tests/e2e/responsive.spec.ts:16:1 › English switches direction to LTR (678ms)
+  ✓  50 [desktop] › tests/e2e/responsive.spec.ts:23:1 › preview links are not indexable and unknown storefronts 404 (527ms)
+  ✓  51 [desktop] › tests/e2e/shop-journey.spec.ts:8:1 › customer adds a product to the cart, checks out and pays in the sandbox; the order shows as paid (3.3s)
+  ✓  52 [desktop] › tests/e2e/storefront-booking-unavailable.spec.ts:28:1 › archiving the last bookable service warns, flags the dashboard and shows a clear public unavailable state (3.3s)
+  ✓  53 [desktop] › tests/e2e/storefront-customization.spec.ts:54:1 › the expert changes colour, heading font and her hero section, publishes; only her storefront changes (4.5s)
+  ✓  54 [desktop] › tests/e2e/storefront-customization.spec.ts:90:1 › natural-language assistant without an AI provider: honestly "Not connected", nothing proposed or applied (897ms)
+  ✓  55 [desktop] › tests/e2e/storefront-identity.spec.ts:85:1 › tenant colours, fonts and radius render on the public storefront; draft stays separate until publish (7.1s)
+  ✓  56 [desktop] › tests/e2e/ux-polish.spec.ts:34:1 › dark mode: user-menu toggle persists (server-rendered), follows the device by default, and never themes the storefront (4.5s)
+  ✓  57 [desktop] › tests/e2e/ux-polish.spec.ts:85:1 › accessible names are unique: colour picker vs hex field, image chooser per field (1.6s)
+  ✓  58 [desktop] › tests/e2e/ux-polish.spec.ts:104:1 › onboarding explains a mid-way start, marks step 1 done, and has one primary action on the last screen (1.8s)
+  ✓  59 [desktop] › tests/e2e/ux-polish.spec.ts:128:1 › customer account: bookings list shows payment state; cancel dialog says "Keep booking" (1.9s)
+  ✓  60 [desktop] › tests/e2e/ux-polish.spec.ts:149:1 › a hidden (404) resource shows "not available", not "Could not load data" (881ms)
+  ✓  61 [desktop] › tests/e2e/shop-remediation.spec.ts:49:1 › booking checkout: a failed sandbox payment shows an alert and lets her choose again (3.2s)
+  ✓  62 [desktop] › tests/e2e/shop-remediation.spec.ts:70:1 › order checkout: a failed sandbox payment shows an alert; the order can still be paid (3.5s)
+[2m[WebServer] [22m[31m[1m⨯[22m[39m Error: The destination stream closed early.
+[2m[WebServer] [22m    at [3mignore-listed frames[23m {
+[2m[WebServer] [22m  digest: [32m'854395695'[39m
+[2m[WebServer] [22m}
+  ✓  63 [desktop] › tests/e2e/shop-remediation.spec.ts:91:1 › session expiry mid-booking: Reserve → sign in again → selection intact and re-validated (2.7s)
+  ✓  64 [desktop] › tests/e2e/shop-remediation.spec.ts:116:1 › variant + two add-ons: the slot length and total follow the server quote (2.6s)
+  ✓  65 [desktop] › tests/e2e/shop-remediation.spec.ts:160:1 › two services with two different qualified specialists are booked as one visit (2.0s)
+  ✓  66 [desktop] › tests/e2e/shop-remediation.spec.ts:194:1 › payment restrictions: business deposit, full payment required, deposit required with on-site disallowed (4.9s)
+  ✓  67 [desktop] › tests/e2e/shop-remediation.spec.ts:246:1 › no online provider: the cart offers pay at pickup (no test-payment label); with on-site off the store says it is not accepting orders (4.4s)
+  ✓  68 [desktop] › tests/e2e/shop-remediation.spec.ts:300:1 › owner edits a package in place: same id, new price for new sales (1.7s)
+  ✓  69 [mobile] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: / (992ms)
+  ✓  70 [mobile] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /pricing (744ms)
+  ✓  71 [mobile] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /s/noura-salon (894ms)
+  ✓  72 [mobile] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /s/noura-salon/services (821ms)
+  ✓  73 [mobile] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /s/noura-salon/booking (874ms)
+  ✓  74 [mobile] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /s/lamar-makeup (832ms)
+  ✓  75 [mobile] › tests/e2e/responsive.spec.ts:6:3 › RTL + mobile: /auth/login (717ms)
+  ✓  76 [mobile] › tests/e2e/responsive.spec.ts:16:1 › English switches direction to LTR (712ms)
+  ✓  77 [mobile] › tests/e2e/responsive.spec.ts:23:1 › preview links are not indexable and unknown storefronts 404 (609ms)
+
+  77 passed (5.9m)
+
+To open last HTML report run:
+[36m[39m
+[36m  pnpm exec playwright show-report[39m
+[36m[39m
+exit 0
