@@ -1,6 +1,6 @@
 # LUMA Audit Report
 
-> **Remediation status (2026-11-17):** findings were remediated on revision `0dcfb84` — see [LUMA_REMEDIATION_REPORT.md](LUMA_REMEDIATION_REPORT.md) for the per-finding tracker (38 fixed, 3 partial, 3 blocked, 4 open, 1 decision), evidence, and updated readiness verdicts. The text below is the original audit of `6455e2c`, unchanged.
+> **Remediation status (updated 2026-12-06):** findings were remediated on revision `0dcfb84` (2026-11-17) and re-verified with a follow-up sprint on `main` (2026-12-06) — see [LUMA_REMEDIATION_REPORT.md](LUMA_REMEDIATION_REPORT.md) for the per-finding tracker (41 fixed, 3 partial, 3 blocked, 1 open — optional, 1 decision), evidence, and readiness verdicts. The text below is the original audit of `6455e2c`, unchanged.
 
 | | |
 |---|---|

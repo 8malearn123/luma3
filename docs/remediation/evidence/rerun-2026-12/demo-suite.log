@@ -1,0 +1,73 @@
+
+> luma@0.1.0 test:demo /home/user/luma3
+> playwright test -c playwright.demo.config.ts
+
+[2m[WebServer] [22mTurbopack build encountered 1 warning:
+[2m[WebServer] [22m./src/server/infra/storage.ts:69:83
+[2m[WebServer] [22m[1m[33mWarning[39m: Dynamic filesystem access causes tracing of the whole project[22m
+[2m[WebServer] [22m  [90m67 |[0m ...
+[2m[WebServer] [22m  [90m68 |[0m ...
+[2m[WebServer] [22m[33m[1m>[0m [90m69 |[0m ...[36mnew[0m [33mLocalStorage[0m(path.resolve(process.cwd(), env().[33mSTORAGE_LOCAL_DIR[0m));
+[2m[WebServer] [22m  [90m   |[0m                     [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[2m[WebServer] [22m  [90m70 |[0m ...
+[2m[WebServer] [22m  [90m71 |[0m ...
+[2m[WebServer] [22m  [90m72 |[0m ...
+[2m[WebServer] [22m
+[2m[WebServer] [22mStatic analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+[2m[WebServer] [22mThis is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+[2m[WebServer] [22mThis can slow down deployments or lead to failures when size limits are exceeded.
+[2m[WebServer] [22mTo resolve this, you can
+[2m[WebServer] [22m- make sure the path is statically scoped to some subfolder, for example [32mpath.join(process.cwd(), 'data', bar)[39m, or
+[2m[WebServer] [22m- only use them in development, or
+[2m[WebServer] [22m- opt out by adding an ignore comment to the highlighted call: [32mpath.resolve(/*turbopackIgnore: true*/ ...)[39m, or
+[2m[WebServer] [22m- remove them.
+[2m[WebServer] [22m
+[2m[WebServer] [22mImport traces:
+[2m[WebServer] [22m  App Route:
+[2m[WebServer] [22m    ./src/server/infra/storage.ts
+[2m[WebServer] [22m    ./src/app/api/v1/media/[id]/route.ts
+[2m[WebServer] [22m
+[2m[WebServer] [22m  Server Component:
+[2m[WebServer] [22m    ./src/server/infra/storage.ts
+[2m[WebServer] [22m    ./src/server/domains/marketplace/listing.ts
+[2m[WebServer] [22m    ./src/server/domains/marketplace/index.ts
+[2m[WebServer] [22m    ./src/app/s/[slug]/layout.tsx
+[2m[WebServer] [22m
+[2m[WebServer] [22m
+
+Running 26 tests using 1 worker
+
+  ✓   1 [multi-instance] › tests/demo/multi-instance.spec.ts:14:1 › public pages render without signing in (50.4s)
+  ✓   2 [multi-instance] › tests/demo/multi-instance.spec.ts:20:1 › deployed build (R3): no one-click demo sign-in, no code exposure, honest unavailable registration/recovery (1.2s)
+  ✓   3 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: platformOwner lands on its dashboard and stays signed in on every instance (2.1s)
+  ✓   4 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: policyReviewer lands on its dashboard and stays signed in on every instance (2.1s)
+  ✓   5 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: owner lands on its dashboard and stays signed in on every instance (3.3s)
+  ✓   6 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: manager lands on its dashboard and stays signed in on every instance (2.5s)
+  ✓   7 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: reception lands on its dashboard and stays signed in on every instance (2.7s)
+  ✓   8 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: specialist lands on its dashboard and stays signed in on every instance (3.3s)
+  ✓   9 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: finance lands on its dashboard and stays signed in on every instance (2.4s)
+  ✓  10 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: expert lands on its dashboard and stays signed in on every instance (2.7s)
+  ✓  11 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: customer lands on its dashboard and stays signed in on every instance (2.2s)
+  ✓  12 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: restrictedCustomer lands on its dashboard and stays signed in on every instance (2.1s)
+  ✓  13 [multi-instance] › tests/demo/multi-instance.spec.ts:34:3 › demo sign-in: newCustomer lands on its dashboard and stays signed in on every instance (2.2s)
+  ✓  14 [multi-instance] › tests/demo/multi-instance.spec.ts:45:1 › salon owner: every dashboard page renders (24.0s)
+  ✓  15 [multi-instance] › tests/demo/multi-instance.spec.ts:50:1 › manager, reception and finance: their dashboards render (8.2s)
+  ✓  16 [multi-instance] › tests/demo/multi-instance.spec.ts:59:1 › independent expert: her dashboard renders (6.7s)
+  ✓  17 [multi-instance] › tests/demo/multi-instance.spec.ts:64:1 › specialist: her own portal, no money, no finance (3.5s)
+  ✓  18 [multi-instance] › tests/demo/multi-instance.spec.ts:74:1 › customers: account pages render; the admin area is hidden from them (7.3s)
+  ✓  19 [multi-instance] › tests/demo/multi-instance.spec.ts:83:1 › signed-out visitors are sent to sign in (1.3s)
+  ✓  20 [multi-instance] › tests/demo/multi-instance.spec.ts:90:1 › platform staff: no fixed demo code on a deployed build; an authenticator app verifies the session, then the whole admin area opens on every instance (14.0s)
+  ✓  21 [multi-instance] › tests/demo/multi-instance.spec.ts:107:1 › policy reviewer: verifies with an authenticator app, then her admin pages open (3.3s)
+  ✓  22 [single-instance] › tests/demo/single-instance.spec.ts:12:1 › customer books a service from the storefront and pays in the sandbox; confirmation comes from the server (4.2s)
+  ✓  23 [single-instance] › tests/demo/single-instance.spec.ts:36:1 › customer buys a product and pays in the sandbox; the order shows as paid (4.2s)
+  ✓  24 [single-instance] › tests/demo/single-instance.spec.ts:54:1 › reception sees a new booking in the salon dashboard (4.0s)
+  ✓  25 [mobile] › tests/demo/mobile.spec.ts:10:1 › Arabic, phone: password login, owner dashboard and storefront fit the screen (1.9s)
+  ✓  26 [mobile] › tests/demo/mobile.spec.ts:21:1 › English, phone: customer account (1.4s)
+
+  26 passed (6.8m)
+
+To open last HTML report run:
+[36m[39m
+[36m  pnpm exec playwright show-report playwright-report-demo[39m
+[36m[39m
+exit 0

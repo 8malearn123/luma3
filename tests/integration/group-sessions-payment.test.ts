@@ -3,6 +3,7 @@ import { at, customer, futureDate, makeSalon, type Salon } from '../helpers/salo
 import { withSystem, withTenant } from '@/server/db/client';
 import { expireStaleHolds } from '@/server/domains/booking/service';
 import { getDraftStorefront } from '@/server/domains/storefront/service';
+import { me, relationshipFor } from '../helpers/policy';
 import * as services from '@/app/api/v1/t/[tenantSlug]/services/route';
 import * as groups from '@/app/api/v1/t/[tenantSlug]/group-sessions/route';
 import * as bookGroup from '@/app/api/v1/s/[slug]/group-sessions/[id]/book/route';
@@ -125,5 +126,23 @@ describe('group sessions: payment (LUMA-AUDIT-032)', () => {
     expect((await getDraftStorefront(s.tenantId, 'preview'))!.features.group_sessions).toBe(false);
     await session(s);
     expect((await getDraftStorefront(s.tenantId, 'preview'))!.features.group_sessions).toBe(true);
+  });
+
+  it('a customer restriction (full payment required) removes paying on site for a seat', async () => {
+    const s = await makeSalon();
+    const id = await session(s);
+    const c = await customer('Restricted seat');
+    const tcId = await relationshipFor(s.tenantId, c);
+    const reviewer = await me(s.owner);
+    await withSystem('test: tenant decision', (trx) => trx.insertInto('policy_decisions').values({
+      tenant_id: s.tenantId, scope: 'tenant', tenant_customer_id: tcId, action: 'require_full_payment', status: 'active',
+      reason: 'repeated no-show', customer_explanation_ar: 'مطلوب الدفع المسبق', customer_explanation_en: 'Prepayment required', reviewer_id: reviewer.id,
+    }).execute());
+    const r = await c.call(bookGroup.POST, { params: { slug: s.slug, id }, body: { seats: 1 }, idempotencyKey: true });
+    expect(r.status).toBe(201);
+    expect(r.body.data.payment_terms.allowed).toEqual(['full']);
+    // Before the fix this seat was confirmed at once as pay-on-site.
+    expect((await c.call(checkout.POST, { params: { slug: s.slug, id: r.body.data.booking_id }, body: { option: 'on_site' }, idempotencyKey: true })).status).toBe(422);
+    expect((await bookingRow(s, r.body.data.booking_id)).status).toBe('held');
   });
 });
