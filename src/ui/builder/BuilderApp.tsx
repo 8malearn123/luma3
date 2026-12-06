@@ -21,6 +21,7 @@ import { cx } from '../components/cx';
 import { useAccess } from '../shell/access-context';
 import { BLOCKS, type BlockType } from '@/shared/builder/blocks';
 import { fontHref } from '../storefront/theme';
+import { formatTime } from '@/shared/format';
 import { useBuilder, type BuilderApi } from './useBuilder';
 import { Canvas } from './Canvas';
 import { Library, BlockIcon } from './Library';
@@ -47,9 +48,11 @@ export function BuilderLoader({ slug }: { slug: string }) {
 }
 
 function SaveIndicator({ b }: { b: BuilderApi }) {
-  const { t, locale } = useI18n();
+  const { t, locale, timeFormat } = useI18n();
+  const { timezone } = useAccess();
   const msg = useErrorMessage();
-  const time = b.lastSavedAt ? new Intl.DateTimeFormat(locale === 'ar' ? 'ar-SA-u-nu-latn' : 'en-SA', { hour: 'numeric', minute: '2-digit' }).format(b.lastSavedAt) : null;
+  // Business time, like every other time in the dashboard (not the browser's clock zone).
+  const time = b.lastSavedAt ? formatTime(b.lastSavedAt, { tz: timezone, locale, timeFormat }) : null;
   if (b.status === 'saving') return <span className="inline-flex items-center gap-1 text-xs text-ink-muted" role="status"><Loader2 className="size-3.5 animate-spin" aria-hidden />{t('builder.save.saving')}</span>;
   if (b.status === 'error') return <span className="inline-flex items-center gap-1 text-xs text-danger" role="alert" title={msg(b.error)}><CloudOff className="size-3.5" aria-hidden />{t('builder.save.error')} <button type="button" className="underline" onClick={() => void b.retry()}>{t('actions.retry')}</button></span>;
   if (b.status === 'retrying') return <span className="inline-flex items-center gap-1 text-xs text-warn" role="status"><CloudOff className="size-3.5" aria-hidden />{t('builder.save.retrying')} <button type="button" className="underline" onClick={() => void b.retry()}>{t('builder.save.retry_now')}</button></span>;

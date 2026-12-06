@@ -291,9 +291,12 @@ export async function applyHoldOutcome(trx: Tx, tenantId: string, bookingId: str
   if (!['held', 'pending_payment'].includes(b.status)) throw Errors.conflict('invalid_transition', `Booking is ${b.status}`);
   const allocs = await trx.selectFrom('booking_allocations').select(['id', 'state', 'expires_at']).where('booking_id', '=', bookingId).execute();
   const now = new Date();
-  if (!allocs.length || allocs.some((a) => a.state === 'released' || (a.state === 'held' && a.expires_at! <= now))) {
-    throw Errors.conflict('hold_expired', 'The reserved time expired. Please choose a time again.');
-  }
+  // A group-session seat reserves a seat, not time: the instructor's time belongs to the session.
+  const seat = allocs.length ? null : await trx.selectFrom('group_session_bookings').select('status').where('booking_id', '=', bookingId).executeTakeFirst();
+  const expired = seat
+    ? seat.status !== 'active' || !b.hold_expires_at || b.hold_expires_at <= now
+    : !allocs.length || allocs.some((a) => a.state === 'released' || (a.state === 'held' && a.expires_at! <= now));
+  if (expired) throw Errors.conflict('hold_expired', 'The reserved time expired. Please choose a time again.');
   if (target === 'pending_payment') {
     // Keep the hold; payment must complete before hold_expires_at.
     await trx.updateTable('bookings').set({ status: 'pending_payment', version: sql`version + 1` }).where('id', '=', bookingId).execute();
@@ -313,6 +316,8 @@ export async function applyHoldOutcome(trx: Tx, tenantId: string, bookingId: str
 export async function tryReallocateExpired(trx: Tx, tenantId: string, bookingId: string): Promise<boolean> {
   const b = await trx.selectFrom('bookings').select(['status']).where('id', '=', bookingId).forUpdate().executeTakeFirstOrThrow();
   if (!['expired', 'held', 'pending_payment'].includes(b.status)) return false;
+  const seat = await trx.selectFrom('group_session_bookings').select(['group_session_id', 'seats', 'status']).where('booking_id', '=', bookingId).executeTakeFirst();
+  if (seat && !(await retakeSeats(trx, bookingId, seat))) return false;
   const allocs = await trx.selectFrom('booking_allocations').select(['id', 'staff_id', 'resource_id', 'booking_item_id', 'within_workspace_booking_id', sql<Date>`lower(during)`.as('s'), sql<Date>`upper(during)`.as('e')])
     .where('booking_id', '=', bookingId).execute();
   const sorted = [...allocs].sort((a, b2) => (a.staff_id ?? a.resource_id!).localeCompare(b2.staff_id ?? b2.resource_id!) || a.s.getTime() - b2.s.getTime());
@@ -334,6 +339,16 @@ export async function tryReallocateExpired(trx: Tx, tenantId: string, bookingId:
   await trx.updateTable('bookings').set({ status: 'confirmed', hold_expires_at: null, version: sql`version + 1` }).where('id', '=', bookingId).execute();
   await trx.insertInto('booking_events').values({ tenant_id: tenantId, booking_id: bookingId, from_status: b.status, to_status: 'confirmed', source: 'system', reason: 'late_payment_reallocated' }).execute();
   await announce(trx, tenantId, bookingId, 'booking.confirmed');
+  return true;
+}
+
+/** Late payment for an expired group-session seat: take the seats again only if the session still has room. */
+async function retakeSeats(trx: Tx, bookingId: string, seat: { group_session_id: string; seats: number; status: string }) {
+  if (seat.status === 'active') return true;
+  const g = await trx.selectFrom('group_sessions').select(['status', 'starts_at', 'capacity', 'seats_taken']).where('id', '=', seat.group_session_id).forUpdate().executeTakeFirstOrThrow();
+  if (g.status !== 'scheduled' || g.starts_at <= new Date() || g.seats_taken + seat.seats > g.capacity) return false;
+  await trx.updateTable('group_session_bookings').set({ status: 'active', released_at: null }).where('booking_id', '=', bookingId).execute();
+  await trx.updateTable('group_sessions').set({ seats_taken: sql`seats_taken + ${seat.seats}` }).where('id', '=', seat.group_session_id).execute();
   return true;
 }
 

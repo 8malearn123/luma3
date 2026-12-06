@@ -30,6 +30,7 @@ const { resolveTenantAccess } = await import('../src/server/tenancy/access');
 const { createService, createCategory } = await import('../src/server/domains/catalog/service');
 const { createStaff } = await import('../src/server/domains/team/service');
 const { setWeeklyHours } = await import('../src/server/domains/schedule/service');
+const { createSession: createGroupSession } = await import('../src/server/domains/groups/service');
 const { saveStep, generateDraft } = await import('../src/server/domains/onboarding/service');
 const { connectSandbox } = await import('../src/server/domains/payments/service');
 const { recordExpense } = await import('../src/server/domains/finance/service');
@@ -147,6 +148,11 @@ async function main() {
   const evening = await svc({ name_ar: 'مكياج سهرة', name_en: 'Evening makeup', category_id: makeup, price_minor: 35000, duration_min: 75, staff: [{ staff_id: maha }, { staff_id: sara, price_override_minor: 30000 }], price_display: 'fixed', is_active: true, is_visible: true, bookable_internally_when_hidden: true, booking_mode: 'individual', requires_manual_approval: false, buffer_before_min: 0, buffer_after_min: 0 });
 
   await connectSandbox(access, actor);
+  // A group workshop with one upcoming session (LUMA-AUDIT-032: seats are paid like any booking; the storefront links it).
+  const workshop = await svc({ name_ar: 'ورشة المكياج اليومي', name_en: 'Everyday makeup workshop', category_id: makeup, price_minor: 15000, duration_min: 90, staff: [{ staff_id: maha }], price_display: 'fixed', is_active: true, is_visible: true, bookable_internally_when_hidden: true, booking_mode: 'group', requires_manual_approval: false, buffer_before_min: 0, buffer_after_min: 0 });
+  let workshopDay = DateTime.now().setZone('Asia/Riyadh').plus({ days: 12 }).startOf('day');
+  while (![3, 4, 6].includes(workshopDay.weekday % 7)) workshopDay = workshopDay.plus({ days: 1 }); // Maha's working days
+  await createGroupSession(access, actor, { branch_id: noura.branchId, service_id: workshop, staff_id: maha, starts_at: workshopDay.set({ hour: 20 }).toISO()!, capacity: 8 });
   // TEST VALUES: 10% on services; product commission stays off until the business switches it on.
   await updateCommissionPolicy(access, actor, { services: { enabled: true, rate_bp: 1000, tiers: [] } });
   await withSystem('seed settings', async (trx) => {

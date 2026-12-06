@@ -142,7 +142,7 @@ const ar = {
     },
     store: {
       no_sessions: 'لا جلسات جماعية قادمة حالياً.', sessions_note: 'السعر لكل مقعد. الإلغاء حسب سياسة الحجز.', book_seat: 'احجزي مقعداً', sign_in_to_book: 'سجّلي الدخول للحجز',
-      seat_booked: 'تم حجز مقعدك.', pay_on_site: 'الدفع في الصالون.', plans_intro: 'باقات بجلسات مدفوعة مسبقاً لدى {name}.', no_plans: 'لا باقات متاحة حالياً.',
+      seat_booked: 'تم حجز مقعدك.', pay_on_site: 'الدفع في الصالون.', seat_pay_next: 'نحجز لك المقعد مؤقتاً، ثم تختارين طريقة الدفع المتاحة في الخطوة التالية.', plans_intro: 'باقات بجلسات مدفوعة مسبقاً لدى {name}.', no_plans: 'لا باقات متاحة حالياً.',
       buy_at_business: 'تُشترى الباقات من الصالون مباشرة؛ الشراء الإلكتروني غير متاح حالياً.',
     },
   },
@@ -286,7 +286,7 @@ const en: typeof ar = {
     },
     store: {
       no_sessions: 'No upcoming group sessions right now.', sessions_note: 'Price per seat. Cancellation per the booking policy.', book_seat: 'Book a seat', sign_in_to_book: 'Sign in to book',
-      seat_booked: 'Your seat is booked.', pay_on_site: 'Pay at the salon.', plans_intro: 'Prepaid session packages at {name}.', no_plans: 'No plans available right now.',
+      seat_booked: 'Your seat is booked.', pay_on_site: 'Pay at the salon.', seat_pay_next: 'We hold the seat for you, then you choose an available way to pay on the next step.', plans_intro: 'Prepaid session packages at {name}.', no_plans: 'No plans available right now.',
       buy_at_business: 'Plans are bought at the salon; online purchase is not available yet.',
     },
   },

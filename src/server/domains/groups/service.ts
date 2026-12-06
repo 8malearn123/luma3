@@ -9,7 +9,8 @@ import type { SessionUser } from '../../auth/service';
 import { requireFeature, type TenantAccess } from '../../tenancy/access';
 import { ensureTenantCustomerForUser } from '../customers/relationship';
 import { computeTotals } from '../booking/pricing';
-import { policySnapshot } from '../booking/service';
+import { enabledMethods, policySnapshot } from '../booking/service';
+import { computePaymentTerms } from '../booking/terms';
 import type { groupSessionInput } from '@/shared/schemas/waitlist';
 
 /**
@@ -56,7 +57,15 @@ export async function listSessions(tenantId: string, opts: { from: Date; to: Dat
     .orderBy('g.starts_at').execute());
 }
 
-/** Books seats in a session for the signed-in customer (no overbooking, idempotent). */
+/**
+ * Reserves seats for the signed-in customer as a time-limited hold (no
+ * overbooking, idempotent). Payment follows the same eligibility rules as an
+ * individual booking: the business's real payment methods, on-site payment
+ * when allowed, and the customer's payment restrictions. The customer then
+ * chooses how to pay on the booking checkout; an unpaid hold expires and its
+ * seats are released (booking `released` hook). Nothing is reserved when no
+ * payment path exists.
+ */
 export async function bookSeats(tenantId: string, user: SessionUser, sessionId: string, seats: number, idempotencyKey: string, actor: AuditActor) {
   return withTenant(tenantId, (trx) => idempotent(trx, { scope: `tenant:${tenantId}:user:${user.userId}`, operation: 'group.book', key: idempotencyKey, hash: requestHash({ sessionId, seats }) }, async () => {
     const g = await trx.selectFrom('group_sessions').selectAll().where('id', '=', sessionId).forUpdate().executeTakeFirst();
@@ -69,13 +78,21 @@ export async function bookSeats(tenantId: string, user: SessionUser, sessionId: 
     if (already) throw Errors.conflict('already_booked', 'You already have seats in this session');
     const policy = await policySnapshot(trx, tenantId);
     const totals = computeTotals(g.price_minor * seats, 0, policy.tax_rate_bp, policy.prices_include_tax);
+    const terms = await computePaymentTerms(trx, {
+      tenantId, tenantCustomerId: tcId, customerUserId: user.userId, amountDueMinor: totals.total, availableMethods: await enabledMethods(trx, tenantId), context: 'booking',
+    });
+    if (terms.blocked) throw Errors.invalid('payment_blocked', 'Seats in this session cannot be booked right now. Please contact the business.', { explanation: terms.customerExplanation });
+    const service = g.service_id ? await trx.selectFrom('services').select('requires_manual_approval').where('id', '=', g.service_id).executeTakeFirst() : null;
+    const requiresApproval = terms.requiresManualApproval || !!service?.requires_manual_approval;
+    const holdExpires = new Date(Date.now() + policy.hold_ttl_sec * 1000);
     const staff = await trx.selectFrom('staff_profiles').select('display_name').where('id', '=', g.staff_id).executeTakeFirstOrThrow();
     const branch = await trx.selectFrom('branches').select('timezone').where('id', '=', g.branch_id).executeTakeFirstOrThrow();
     const number = await nextReadableNumber(trx, tenantId, 'booking');
     const b = await trx.insertInto('bookings').values({
-      tenant_id: tenantId, branch_id: g.branch_id, number, tenant_customer_id: tcId, customer_user_id: user.userId, status: 'confirmed', source: 'storefront',
+      tenant_id: tenantId, branch_id: g.branch_id, number, tenant_customer_id: tcId, customer_user_id: user.userId, status: 'held', source: 'storefront',
       starts_at: g.starts_at, ends_at: g.ends_at, timezone: branch.timezone, subtotal_minor: totals.subtotal, tax_minor: totals.tax, total_minor: totals.total,
-      policy_snapshot: JSON.stringify(policy), payment_terms: JSON.stringify({ allowed: ['on_site'], group_session: true }), created_by: user.userId,
+      deposit_due_minor: terms.depositMinor ?? 0, hold_expires_at: holdExpires,
+      policy_snapshot: JSON.stringify(policy), payment_terms: JSON.stringify({ ...terms, requiresManualApproval: requiresApproval, group_session: true }), created_by: user.userId,
     }).returning(['id', 'number']).executeTakeFirstOrThrow();
     await trx.insertInto('booking_items').values({
       tenant_id: tenantId, booking_id: b.id, sequence: 0, service_id: g.service_id, staff_id: g.staff_id, starts_at: g.starts_at, ends_at: g.ends_at,
@@ -84,9 +101,15 @@ export async function bookSeats(tenantId: string, user: SessionUser, sessionId: 
     }).execute();
     await trx.insertInto('group_session_bookings').values({ tenant_id: tenantId, group_session_id: sessionId, booking_id: b.id, seats }).execute();
     await trx.updateTable('group_sessions').set({ seats_taken: sql`seats_taken + ${seats}` }).where('id', '=', sessionId).execute();
-    await trx.insertInto('booking_events').values({ tenant_id: tenantId, booking_id: b.id, to_status: 'confirmed', kind: 'created', source: 'storefront', actor_user_id: user.userId, data: JSON.stringify({ group_session_id: sessionId, seats }) }).execute();
+    await trx.insertInto('booking_events').values({ tenant_id: tenantId, booking_id: b.id, to_status: 'held', kind: 'created', source: 'storefront', actor_user_id: user.userId, data: JSON.stringify({ group_session_id: sessionId, seats }) }).execute();
     await audit(trx, actor, 'group_session.booked', { tenantId, targetType: 'group_session', targetId: sessionId, data: { seats } });
-    return { status: 201, body: { booking_id: b.id, number: b.number, seats, seats_left: g.capacity - g.seats_taken - seats } };
+    return {
+      status: 201,
+      body: {
+        booking_id: b.id, number: b.number, status: 'held', hold_expires_at: holdExpires.toISOString(), seats, seats_left: g.capacity - g.seats_taken - seats,
+        totals, payment_terms: terms, requires_manual_approval: requiresApproval,
+      },
+    };
   }));
 }
 

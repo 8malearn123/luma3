@@ -122,7 +122,7 @@ async function assemble(trx: Tx, t: TenantRow, snapshot: SiteSnapshot, mode: Sto
     contact: live.contact,
     assets,
     policy: live.policy,
-    features: { products: productsEnabled },
+    features: { products: productsEnabled, group_sessions: on('feature.group_sessions') && await hasUpcomingPublicSessions(trx, t.id) },
     ...extras.data,
   };
 }
@@ -248,4 +248,13 @@ export async function loadLiveCatalog(trx: Tx, tenantId: string, opts: { product
       deposit_percent_bp: st?.deposit_percent_bp ?? 0, deposit_fixed_minor: st?.deposit_fixed_minor ?? 0, allow_pay_on_site: st?.allow_pay_on_site ?? true,
     },
   };
+}
+
+/** Same visibility rule as the public group-sessions page: scheduled, visible service, public instructor, next 60 days. */
+async function hasUpcomingPublicSessions(trx: Tx, tenantId: string) {
+  const now = Date.now();
+  const r = await trx.selectFrom('group_sessions as g').innerJoin('services as s', 's.id', 'g.service_id').innerJoin('staff_profiles as sp', 'sp.id', 'g.staff_id')
+    .select('g.id').where('g.tenant_id', '=', tenantId).where('g.status', '=', 'scheduled').where('s.is_visible', '=', true).where('sp.is_public', '=', true)
+    .where('g.starts_at', '>', new Date(now)).where('g.starts_at', '<', new Date(now + 60 * 86_400_000)).limit(1).executeTakeFirst();
+  return !!r;
 }
