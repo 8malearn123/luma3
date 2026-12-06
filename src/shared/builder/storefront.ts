@@ -95,7 +95,8 @@ export type StorefrontData = {
     text_ar: string | null; text_en: string | null; free_cancellation_hours: number; late_cancellation_fee_bp: number;
     deposit_mode: 'none' | 'percent' | 'fixed'; deposit_percent_bp: number; deposit_fixed_minor: number; allow_pay_on_site: boolean;
   };
-  features: { products: boolean };
+  /** group_sessions: the feature is on and at least one public session is open in the next 60 days. */
+  features: { products: boolean; group_sessions: boolean };
   /** Expert experience (optional so older read models stay valid). */
   portfolio?: PublicPortfolioItem[];
   instagram?: PublicInstagram;

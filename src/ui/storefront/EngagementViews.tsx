@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { CalendarClock, Check, UsersRound } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { CalendarClock, UsersRound } from 'lucide-react';
 import { useI18n } from '@/i18n/client';
 import { formatDuration, formatMoney, tzLabel } from '@/shared/format';
 import { api, ApiError } from '../api';
@@ -46,16 +46,18 @@ export function GroupSessionsList({ slug, sessions, timezone, currency, signedIn
 function SeatAction({ slug, session, signedIn, verified }: { slug: string; session: PublicSession; signedIn: boolean; verified: boolean }) {
   const { t } = useI18n();
   const msg = useErrorMessage();
-  const [done, setDone] = useState<{ booking_id: string } | null>(null);
-  const book = useApiMutation<void, { booking_id: string }>((_v, { idempotencyKey }) => api(`/api/v1/s/${slug}/group-sessions/${session.id}/book`, { body: { seats: 1 }, idempotencyKey }), { onSuccess: (r) => setDone(r) });
-  if (done) return <p className="mt-3 flex items-center gap-1 text-sm text-sf-primary"><Check className="size-4" aria-hidden />{t('fe.store.seat_booked')} <a className="underline" href={`/account/bookings/${done.booking_id}`}>{t('account.bookings.details')}</a></p>;
+  // The seat is held like any booking; the customer chooses how to pay on the booking checkout.
+  const router = useRouter();
+  const book = useApiMutation<void, { booking_id: string }>((_v, { idempotencyKey }) => api(`/api/v1/s/${slug}/group-sessions/${session.id}/book`, { body: { seats: 1 }, idempotencyKey }), {
+    onSuccess: (r) => router.push(`/s/${slug}/checkout/booking/${r.booking_id}`),
+  });
   if (session.seats_left <= 0) return null;
   if (!signedIn || !verified) return <a className={`${sfPrimary} mt-3`} href={`/auth/login?next=${encodeURIComponent(`/s/${slug}/groups`)}`}>{t('fe.store.sign_in_to_book')}</a>;
   return (
     <div className="mt-3 flex flex-col gap-1">
       <button className={sfPrimary} disabled={book.isPending} aria-busy={book.isPending} onClick={() => book.mutate()}>{t('fe.store.book_seat')}</button>
       {book.error ? <p role="alert" className="text-xs text-red-700">{book.error instanceof ApiError && book.error.code === 'session_full' ? t('engagement.groups.full') : msg(book.error)}</p> : null}
-      <p className="text-[11px] text-sf-muted">{t('fe.store.pay_on_site')}</p>
+      <p className="text-[11px] text-sf-muted">{t('fe.store.seat_pay_next')}</p>
     </div>
   );
 }

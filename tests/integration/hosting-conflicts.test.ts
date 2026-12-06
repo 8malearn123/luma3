@@ -14,6 +14,10 @@ import * as listings from '@/app/api/v1/t/[tenantSlug]/hosting/listings/route';
 import * as listingStatus from '@/app/api/v1/t/[tenantSlug]/hosting/listings/[id]/status/route';
 import * as wsBookings from '@/app/api/v1/t/[tenantSlug]/workspace/bookings/route';
 import * as groupSessions from '@/app/api/v1/t/[tenantSlug]/group-sessions/route';
+import * as eventSettings from '@/app/api/v1/t/[tenantSlug]/event-settings/route';
+import * as eventRequests from '@/app/api/v1/s/[slug]/event-requests/route';
+import * as eventQuote from '@/app/api/v1/t/[tenantSlug]/events/[id]/quote/route';
+import * as eventAccept from '@/app/api/v1/s/[slug]/event-requests/[id]/accept/route';
 
 /**
  * Verification gap (audit §2, LUMA-AUDIT-046): workspace resources against the
@@ -134,5 +138,30 @@ describe('workspace conflicts under concurrency', () => {
     // And once the space request is gone (expired/cancelled), Huda can run the session.
     await withSystem('test: release the space hold', (trx) => trx.updateTable('booking_allocations').set({ state: 'released', released_at: new Date() }).where('workspace_booking_id', 'is not', null).where('resource_id', '=', h.chair1).execute());
     expect((await h.owner.call(groupSessions.POST, { params: { tenantSlug: h.slug }, body: { branch_id: h.branchId, service_id: svc.body.data.id, staff_id: h.staff.huda, starts_at: iso(at(d, '15:30')), capacity: 4 } })).status).toBe(201);
+  });
+
+  it('event booking of the linked specialist while her chair is rented to an expert is refused (same DB guard as group sessions)', async () => {
+    const h = await host();
+    const x = await expert();
+    const d = futureDate(15);
+    // The chair Huda is linked to is rented 15:00–16:00.
+    expect((await requestSpace(x, h.l1.id, at(d, '15:00'))).status).toBe(201);
+    expect((await h.owner.call(eventSettings.PUT, { params: { tenantSlug: h.slug }, body: { enabled: true } })).status).toBe(200);
+    const c = await customer('Event guest');
+    const quoteFor = async (staffId: string) => {
+      const r = await c.call(eventRequests.POST, { params: { slug: h.slug }, idempotencyKey: true, body: {
+        occasion: 'wedding', event_date: d, start_time: '15:30', location_type: 'venue', location_text: 'قاعة', people_count: 2, service_ids: [], notes: '',
+      } });
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      const q = await h.owner.call(eventQuote.POST, { params: { tenantSlug: h.slug, id: r.body.data.id }, body: { staff_id: staffId, duration_min: 60, prep_before_min: 0, price_minor: 50000, deposit: { mode: 'percent', percent_bp: 3000 } } });
+      if (q.status !== 200) return q;
+      return c.call(eventAccept.POST, { params: { slug: h.slug, id: r.body.data.id }, body: { quote_version: q.body.data.quote_version }, idempotencyKey: true });
+    };
+    const refused = await quoteFor(h.staff.huda);
+    expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+    expect(refused.body.error.code).toBe('slot_unavailable');
+    // A specialist not linked to the rented chair can take the same event time.
+    const ok = await quoteFor(h.staff.sara);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
   });
 });

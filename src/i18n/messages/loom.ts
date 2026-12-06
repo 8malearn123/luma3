@@ -82,7 +82,7 @@ const ar = {
     factors: { goal_fit: 'توافق الهدف', evidence: 'قوة الدليل', impact: 'الأثر', feasibility: 'قابلية التنفيذ', cost_effort: 'التكلفة والجهد', timing: 'التوقيت', risk: 'المخاطر' },
     admin: {
       title: 'إعدادات لووم للتسويق',
-      subtitle: 'قيم المنصة الافتراضية التي كانت قرارات مفتوحة. كل تغيير يتطلب تأكيد كلمة المرور ويُسجَّل في سجل التدقيق.',
+      subtitle: 'قيم المنصة الافتراضية التي كانت قرارات مفتوحة. كل تغيير يتطلب إدخال كلمة المرور خلال آخر ١٠ دقائق (يُحتسب تسجيل الدخول نفسه)، ويُسجَّل في سجل العمليات.',
       weights: 'أوزان الترتيب الافتراضية (%)', threshold: 'حد اكتمال التكاليف لإعلان الهامش (%)', learned: 'حدود تفعيل النماذج المتعلّمة',
       min_days: 'أقل عدد أيام بيانات', min_tx: 'أقل عدد معاملات مكتملة', sources: 'مصادر المناسبات الرسمية المعتمدة', sources_empty: 'لا توجد مصادر معتمدة بعد.',
       add_source: 'إضافة مصدر', source_id: 'المعرّف', source_name: 'الاسم', source_url: 'الرابط (https)', source_region: 'المنطقة', source_kind: 'النوع', source_license: 'الترخيص / ملاحظة', enabled: 'مفعّل',
@@ -173,7 +173,7 @@ const en: typeof ar = {
     factors: { goal_fit: 'Goal fit', evidence: 'Evidence', impact: 'Impact', feasibility: 'Feasibility', cost_effort: 'Cost & effort', timing: 'Timing', risk: 'Risk' },
     admin: {
       title: 'Loom Marketing settings',
-      subtitle: 'Platform defaults that used to be open decisions. Every change needs a password confirmation and is audited.',
+      subtitle: 'Platform defaults that used to be open decisions. Every change needs your password within the last 10 minutes (signing in counts) and is audited.',
       weights: 'Default ranking weights (%)', threshold: 'Cost-completeness threshold for stating margins (%)', learned: 'Learned-model activation thresholds',
       min_days: 'Minimum days of data', min_tx: 'Minimum completed transactions', sources: 'Allowed official event sources', sources_empty: 'No approved sources yet.',
       add_source: 'Add source', source_id: 'ID', source_name: 'Name', source_url: 'URL (https)', source_region: 'Region', source_kind: 'Kind', source_license: 'Licence / note', enabled: 'Enabled',

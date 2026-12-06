@@ -59,7 +59,7 @@ const ar = {
       reject_reason: 'سبب الرفض', paid_reference: 'مرجع التحويل', request_on_behalf: 'تسجيل طلب سحب',
     },
     settings: {
-      title: 'إعدادات المنصة', subtitle: 'تنطبق على كل لوما. أي تغيير يتطلب تأكيد كلمة المرور ويُسجَّل في السجل.',
+      title: 'إعدادات المنصة', subtitle: 'تنطبق على كل لوما. أي تغيير يتطلب إدخال كلمة المرور خلال آخر ١٠ دقائق (يُحتسب تسجيل الدخول نفسه)، ويُسجَّل في السجل.',
       platform_name: 'اسم المنصة',
       maintenance_mode: 'وضع الصيانة', maintenance_hint: 'يقفل لوحات تحكم الأنشطة فقط. المتاجر والحجز يعملان كالمعتاد.',
       maintenance_message_ar: 'رسالة الصيانة (عربي)', maintenance_message_en: 'رسالة الصيانة (إنجليزي)',
@@ -172,7 +172,7 @@ const en: typeof ar = {
       reject_reason: 'Rejection reason', paid_reference: 'Transfer reference', request_on_behalf: 'Record a withdrawal',
     },
     settings: {
-      title: 'Platform settings', subtitle: 'Apply to all of LUMA. Changes need your password and are audited.',
+      title: 'Platform settings', subtitle: 'Apply to all of LUMA. Changes need your password within the last 10 minutes (signing in counts) and are audited.',
       platform_name: 'Platform name',
       maintenance_mode: 'Maintenance mode', maintenance_hint: 'Locks business dashboards only. Storefronts and booking keep working.',
       maintenance_message_ar: 'Maintenance message (Arabic)', maintenance_message_en: 'Maintenance message (English)',

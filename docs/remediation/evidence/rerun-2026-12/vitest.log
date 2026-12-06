@@ -1,0 +1,14 @@
+
+> luma@0.1.0 test /home/user/luma3
+> vitest run
+
+
+ RUN  v4.1.12 /home/user/luma3
+
+
+ Test Files  117 passed (117)
+      Tests  756 passed (756)
+   Start at  13:13:48
+   Duration  410.98s (transform 9.76s, setup 663ms, import 77.91s, tests 311.03s, environment 13ms)
+
+exit 0

@@ -56,6 +56,9 @@ export function hrefBooking(ctx: RenderCtx, opts: { service?: string | null; sta
   return `/s/${ctx.data.tenant.slug}/booking${s ? `?${s}` : ''}`;
 }
 
+/** Public group-sessions listing (/s/{slug}/groups). Not linked from previews. */
+export const hrefGroups = (ctx: RenderCtx) => (isPreview(ctx) || ctx.canvas ? null : `/s/${ctx.data.tenant.slug}/groups`);
+
 /** Cart URL contract (owned by the commerce domain): /s/{slug}/cart?add={variantId}&qty=1 */
 export function hrefCart(ctx: RenderCtx, variantId: string, qty = 1) {
   if (isPreview(ctx)) return null;

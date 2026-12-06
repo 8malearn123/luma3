@@ -4,7 +4,7 @@ import { cx } from '../components/cx';
 import { dir, translate } from '@/i18n';
 import { SfImage } from './SfImage';
 import { btnClass, containerClass, headingClass, themeStyle } from './theme';
-import { hrefBooking, hrefHome, hrefPage, hrefPolicies, pageByKind, pk, tr, type RenderCtx } from './context';
+import { hrefBooking, hrefGroups, hrefHome, hrefPage, hrefPolicies, pageByKind, pk, tr, type RenderCtx } from './context';
 import { HoursTable, SocialLinks } from './blocks/info';
 import { LocaleSwitch } from './LocaleSwitch';
 import { BackArrow } from './BackArrow';
@@ -18,9 +18,13 @@ export function bookingEntries(ctx: RenderCtx) {
 }
 
 function navItems(ctx: RenderCtx) {
-  return ctx.data.pages.filter((p) => p.show_in_nav && p.kind !== 'home' && (p.kind !== 'products' || ctx.data.features.products))
+  const items: Array<{ id: string; label: string; href: string; kind: string }> = ctx.data.pages.filter((p) => p.show_in_nav && p.kind !== 'home' && (p.kind !== 'products' || ctx.data.features.products))
     .sort((a, b) => a.sort - b.sort)
     .map((p) => ({ id: p.id, label: pk(ctx, p.title_ar, p.title_en), href: hrefPage(ctx, p), kind: p.kind }));
+  // Group sessions are a live listing, not a builder page: linked while public sessions are open (never in previews).
+  const groups = hrefGroups(ctx);
+  if (groups && ctx.data.features.group_sessions) items.push({ id: 'group_sessions', label: tr(ctx, 'group_sessions'), href: groups, kind: 'group_sessions' });
+  return items;
 }
 
 function BookLink({ ctx, className, children }: { ctx: RenderCtx; className: string; children: ReactNode }) {
@@ -44,7 +48,7 @@ export function StorefrontShell({ ctx, children, activePath }: { ctx: RenderCtx;
     ? cx('inline-flex min-h-9 items-center whitespace-nowrap rounded-full px-4 text-sm', active ? 'bg-sf-primary text-sf-on-primary' : 'bg-sf-surface border border-sf-border hover:border-sf-primary')
     : cx('inline-flex min-h-9 items-center whitespace-nowrap px-2 text-sm underline-offset-8 hover:underline', active && 'font-semibold underline decoration-2 decoration-sf-primary');
 
-  const bottomIcon = (kind: string) => (kind === 'services' ? Sparkles : kind === 'products' ? ShoppingBag : kind === 'team' ? Users : kind === 'contact' ? Phone : Sparkles);
+  const bottomIcon = (kind: string) => (kind === 'services' ? Sparkles : kind === 'products' ? ShoppingBag : kind === 'team' || kind === 'group_sessions' ? Users : kind === 'contact' ? Phone : Sparkles);
 
   return (
     <div dir={dir(ctx.locale)} lang={ctx.locale} style={themeStyle(b)}
