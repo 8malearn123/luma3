@@ -58,7 +58,7 @@ if (process.env.LUMA_SKIP_SEED === '1' || process.env.APP_ENV === 'production') 
 const demoPassword = process.env.DEMO_ACCOUNT_PASSWORD ?? '';
 if (process.env.APP_ENV === 'production') {
   // Production never has demo accounts with a shared password.
-} else if (demoPassword.length >= 12) {
+} else if (demoPassword.length >= 10) {
   const c2 = new pg.Client({ connectionString: direct });
   await c2.connect();
   try {
@@ -68,6 +68,6 @@ if (process.env.APP_ENV === 'production') {
     await c2.end();
   }
 } else {
-  log(demoPassword ? 'DEMO_ACCOUNT_PASSWORD is shorter than 12 characters: ignored' : 'DEMO_ACCOUNT_PASSWORD is not set: demo accounts keep random, unrecorded passwords (nobody can sign in)');
+  log(demoPassword ? 'DEMO_ACCOUNT_PASSWORD is shorter than 10 characters: ignored' : 'DEMO_ACCOUNT_PASSWORD is not set: demo accounts keep random, unrecorded passwords (nobody can sign in)');
 }
 log('database ready');
