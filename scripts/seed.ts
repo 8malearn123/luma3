@@ -56,8 +56,8 @@ const actorSystem = { userId: null, kind: 'system' as const };
 // Deployed review builds (R3): demo accounts sign in with a password only. The operator supplies it as the
 // DEMO_ACCOUNT_PASSWORD build secret; otherwise every demo account gets its own random password.
 const sharedDemoPassword = process.env.DEMO_ACCOUNT_PASSWORD || '';
-if (sharedDemoPassword && sharedDemoPassword.length < 12) {
-  console.error('DEMO_ACCOUNT_PASSWORD must be at least 12 characters.');
+if (sharedDemoPassword && sharedDemoPassword.length < 10) {
+  console.error('DEMO_ACCOUNT_PASSWORD must be at least 10 characters (the password minimum).');
   process.exit(1);
 }
 

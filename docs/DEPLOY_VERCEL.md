@@ -7,7 +7,7 @@ Deploy `main` to a Vercel project **without** any database attached. The build (
 - `DB_DRIVER=pglite` and the other settings are set automatically. `AUTH_SECRET` is a random value generated per build (independent of any credential) and never printed.
 - **Same app, same rules.** The full platform runs on the same schema, row-level security (as the `luma_app` role) and SQL as production.
 - **Data is temporary.** Each server instance starts from the snapshot. Changes live in memory and disappear when Vercel recycles the instance. With several instances active, a session made on one may not exist on another, so you may need to sign in again.
-- **Sign-in (owner decision R3, 2026-11-17).** Demo accounts sign in **with a password only**: set the build secret `DEMO_ACCOUNT_PASSWORD` (12+ characters) before deploying; every seeded demo account gets it. There is **no one-click demo sign-in, no on-screen code and no dev outbox** on any deployed build. Registration, password recovery and WhatsApp MFA show an honest "not available on this build" message (no messaging provider). Platform staff set up an **authenticator app (TOTP)** at the two-step prompt; the fixed demo code `2002` is accepted only on a *local* embedded demo, never on a deployed one.
+- **Sign-in (owner decision R3, 2026-11-17).** Demo accounts sign in **with a password only**: set the build secret `DEMO_ACCOUNT_PASSWORD` (10+ characters, the app's password minimum) before deploying; every seeded demo account gets it. There is **no one-click demo sign-in, no on-screen code and no dev outbox** on any deployed build. Registration, password recovery and WhatsApp MFA show an honest "not available on this build" message (no messaging provider). Platform staff set up an **authenticator app (TOTP)** at the two-step prompt; the fixed demo code `2002` is accepted only on a *local* embedded demo, never on a deployed one.
 
 Attach Neon later (Quick start below) for persistent data. The build then switches to it automatically.
 
@@ -25,7 +25,7 @@ At runtime the app points itself at the non-owner role (its password is derived 
 |---|---|---|
 | `AUTH_SECRET` | **yes** — the server refuses to start without it | `openssl rand -base64 32` |
 | `APP_ENV` | **yes on the Production environment** (`review` or `production`); Preview defaults to `review` | `review` |
-| `DEMO_ACCOUNT_PASSWORD` | to sign in to the demo accounts (build time) | 12+ random characters |
+| `DEMO_ACCOUNT_PASSWORD` | to sign in to the demo accounts (build time) | 10+ characters |
 | `PAYMENT_SANDBOX_WEBHOOK_SECRET` | to use the payment sandbox (24+ characters, different from `AUTH_SECRET`); unset = sandbox disabled | `openssl rand -base64 32` |
 | `STORAGE_DRIVER` | default `db` | — |
 | `APP_URL` | default from the Vercel URL | — |
@@ -125,7 +125,7 @@ Later, migrations run automatically whenever `db/migrations/**` changes on `main
 | `AUTH_SECRET` | same as GitHub |
 | `CRON_SECRET` | same as GitHub |
 | `STORAGE_DRIVER` | `db` |
-| `DEMO_ACCOUNT_PASSWORD` | 12+ random characters: the password of every seeded demo account (applied at each build) |
+| `DEMO_ACCOUNT_PASSWORD` | 10+ characters: the password of every seeded demo account (applied at each build) |
 | `DEV_OTP_ECHO` / `DEMO_MODE` | **do not set** (a deployed build refuses to start when either is `true`) |
 | `PLATFORM_MFA_REQUIRED` | `true` (already enforced by `APP_ENV=review`) |
 | `TRUSTED_PROXY_HOPS` | `1` |
