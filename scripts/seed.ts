@@ -96,12 +96,18 @@ async function main() {
   await withSystem('seed platform role', (trx) => trx.insertInto('platform_roles').values({ user_id: platformOwner, role: 'platform_owner' }).onConflict((oc) => oc.doNothing()).execute());
   const policyReviewer = await demoUser('reviewer@luma.demo', 'مراجِعة السياسات', { phone: '+966500000011' });
   await withSystem('seed platform role', (trx) => trx.insertInto('platform_roles').values({ user_id: policyReviewer, role: 'policy_reviewer' }).onConflict((oc) => oc.doNothing()).execute());
+  // Every platform role has a ready demo account (the platform owner can sign in as any demo account).
+  const supportAdmin = await demoUser('support@luma.demo', 'مسؤولة الدعم', { phone: '+966500000012' });
+  await withSystem('seed platform role', (trx) => trx.insertInto('platform_roles').values({ user_id: supportAdmin, role: 'support_admin' }).onConflict((oc) => oc.doNothing()).execute());
+  const techAdmin = await demoUser('tech@luma.demo', 'المسؤولة التقنية', { phone: '+966500000013' });
+  await withSystem('seed platform role', (trx) => trx.insertInto('platform_roles').values({ user_id: techAdmin, role: 'technical_admin' }).onConflict((oc) => oc.doNothing()).execute());
 
   const ownerId = await demoUser('owner@noura.demo', 'نورة (مالكة الصالون)');
   const managerId = await demoUser('manager@noura.demo', 'ريم (مديرة)');
   const receptionId = await demoUser('reception@noura.demo', 'جود (استقبال)');
   const specialistId = await demoUser('sara@noura.demo', 'سارة (أخصائية شعر)');
   const financeId = await demoUser('finance@noura.demo', 'منى (مالية)');
+  const warehouseId = await demoUser('warehouse@noura.demo', 'أمل (أمينة المستودع)');
   const expertId = await demoUser('lamar@lamar.demo', 'لمار (خبيرة مكياج)');
   const customerA = await demoUser('customer@demo.test', 'عميلة عادية — هيا', { phone: '+966500000001' });
   const customerFull = await demoUser('restricted@demo.test', 'عميلة بقرار تجريبي — دانة', { phone: '+966500000002' });
@@ -172,6 +178,7 @@ async function main() {
       { tenant_id: noura.tenantId, user_id: receptionId, role: 'receptionist', created_by: ownerId },
       { tenant_id: noura.tenantId, user_id: specialistId, role: 'specialist', staff_profile_id: sara, created_by: ownerId },
       { tenant_id: noura.tenantId, user_id: financeId, role: 'finance', created_by: ownerId },
+      { tenant_id: noura.tenantId, user_id: warehouseId, role: 'warehouse', created_by: ownerId },
     ]).execute();
   });
 

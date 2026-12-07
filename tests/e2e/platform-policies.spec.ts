@@ -202,3 +202,26 @@ test('a second LUMA decision is ended early with a reason', async () => {
   expect(pol.decisions.filter((d: { status: string }) => d.status === 'active')).toEqual([]);
   done();
 });
+
+// Task M1 — runs last: signing in as a demo account ends the admin's own session.
+test('demo accounts: one ready account per role; the platform owner signs in as the warehouse keeper', async () => {
+  const done = failOnPageErrors(admin);
+  await admin.goto('/platform');
+  await admin.getByRole('navigation', { name: 'LUMA admin menu' }).getByRole('link', { name: 'Demo accounts' }).click();
+  await admin.waitForURL(/\/platform\/demo-accounts$/);
+  await expect(admin.getByRole('heading', { name: 'Demo accounts' }).first()).toBeVisible();
+  for (const role of ['Platform owner', 'Support administrator', 'Policy reviewer', 'Technical administrator', 'Salon owner', 'Independent expert (freelancer)', 'Manager', 'Receptionist', 'Specialist', 'Finance', 'Warehouse keeper', 'Customer']) {
+    await expect(admin.getByText(role, { exact: true }).first(), role).toBeVisible();
+  }
+  await admin.getByRole('button', { name: 'Sign in as this account: أمل (أمينة المستودع)' }).click();
+  const dialog = admin.getByRole('dialog');
+  await expect(dialog).toContainText('أمل (أمينة المستودع)');
+  await dialog.getByRole('button', { name: 'Sign in as this account' }).click();
+  await admin.waitForURL(/\/app\/noura-salon$/);
+  const me = (await (await admin.request.get('/api/v1/auth/session')).json()).data.user;
+  expect(me.email).toBe('warehouse@noura.demo');
+  // The admin area is now closed to this browser (it is the warehouse keeper's session).
+  const back = await admin.goto('/platform');
+  expect(back!.status()).toBe(404);
+  done();
+});
