@@ -17,14 +17,25 @@ import { useAccess } from '../shell/access-context';
 import { useFmt } from '../commerce/common';
 import { ReasonDialog } from '../engagement/shared';
 import { encodeQr, qrSvg } from '@/shared/qr';
+import { formatDate } from '@/shared/format';
 import { StatementTable, TONE, type Statement } from './shared';
 
 type Result = {
   id: string; host: { name: string }; branch: { name: string; city: string | null; address: string | null }; code: string; title_ar: string | null; title_en: string | null; space_type: string;
   price_model: string; price_minor: number; base_total_minor: number; booking_mode: string; rating: { average: number | null; count: number }; distance_km: number | null;
+  period: Period | null; rent_minor: number;
   availability: { free: Array<{ start: string; end: string }>; fits: boolean | null };
 };
-type Row = { id: string; number: string; status: string; starts_at: string; ends_at: string; total_minor: number; host: { name?: string; branch_name?: string }; space_code: string };
+type Row = { id: string; number: string; status: string; starts_at: string; ends_at: string; total_minor: number; host: { name?: string; branch_name?: string }; space_code: string; period_unit: Period | null; period_start: string | null; period_end: string | null };
+/** Task M2: a whole day / week / month. */
+type Period = 'day' | 'week' | 'month';
+const BOOKING_TYPES = ['hours', 'day', 'week', 'month'] as const;
+
+/** A calendar date (YYYY-MM-DD, the host's local date) as text, never shifted by time zones. */
+function useCalendarDate() {
+  const { locale } = useI18n();
+  return (d: string | null | undefined) => (d ? formatDate(`${d}T12:00:00Z`, { tz: 'UTC', locale }) : '');
+}
 
 const TABS = ['search', 'upcoming', 'past', 'expenses'] as const;
 type Tab = (typeof TABS)[number];
@@ -59,20 +70,27 @@ function SearchPanel({ onBooked }: { onBooked: (id: string) => void }) {
   const access = useAccess();
   const { money, when } = useFmt();
   const [f, setF] = useState({ city: '', date: '', start_time: '', duration_min: '120', space_type: '', specialty: '', equipment: '', sort: 'price' });
+  const [type, setType] = useState<(typeof BOOKING_TYPES)[number]>('hours');
   const [query, setQuery] = useState<string | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const res = useApiQuery<{ results: Result[]; distance_available: boolean }>(['ws-search', query], query ? access.api(`/workspace/search?${query}`) : null);
   const submit = () => {
-    const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
+    // A whole day / week / month searches from the start date; hours and duration apply to hourly bookings only.
+    const fields = type === 'hours' ? f : { ...f, start_time: '', duration_min: '', period: type };
+    const q = new URLSearchParams(Object.entries(fields).filter(([, v]) => v));
     setQuery(q.toString());
   };
   return (
     <div className="flex flex-col gap-3">
       <form className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); if (f.date) submit(); }}>
         <Field label={t('workspace.city')}>{(p) => <Input {...p} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} />}</Field>
-        <Field label={t('workspace.date')} required>{(p) => <Input {...p} type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />}</Field>
-        <Field label={t('workspace.start')}>{(p) => <Input {...p} type="time" value={f.start_time} onChange={(e) => setF({ ...f, start_time: e.target.value })} />}</Field>
-        <Field label={t('workspace.duration')}>{(p) => <Input {...p} type="number" min={15} step={15} value={f.duration_min} onChange={(e) => setF({ ...f, duration_min: e.target.value })} />}</Field>
+        <Field label={t('workspace.booking_type')}>{(p) => <Select {...p} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+          {BOOKING_TYPES.map((b) => <option key={b} value={b}>{t(`workspace.booking_types.${b}`)}</option>)}</Select>}</Field>
+        <Field label={type === 'hours' ? t('workspace.date') : t('workspace.start_date')} required>{(p) => <Input {...p} type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />}</Field>
+        {type === 'hours' ? <>
+          <Field label={t('workspace.start')}>{(p) => <Input {...p} type="time" value={f.start_time} onChange={(e) => setF({ ...f, start_time: e.target.value })} />}</Field>
+          <Field label={t('workspace.duration')}>{(p) => <Input {...p} type="number" min={15} step={15} value={f.duration_min} onChange={(e) => setF({ ...f, duration_min: e.target.value })} />}</Field>
+        </> : null}
         <Field label={t('workspace.type')}>{(p) => <Select {...p} value={f.space_type} onChange={(e) => setF({ ...f, space_type: e.target.value })}>
           <option value="">{t('workspace.any')}</option>{['chair', 'station', 'room', 'other'].map((s) => <option key={s} value={s}>{t(`hosting.listing.types.${s}`)}</option>)}</Select>}</Field>
         <Field label={t('workspace.specialty')}>{(p) => <Input {...p} value={f.specialty} onChange={(e) => setF({ ...f, specialty: e.target.value })} />}</Field>
@@ -88,8 +106,12 @@ function SearchPanel({ onBooked }: { onBooked: (id: string) => void }) {
             <button type="button" onClick={() => setDetail(r.id)} className="flex w-full flex-col gap-1 rounded-2xl border border-line bg-surface p-4 text-start hover:border-line-strong focus-visible:outline-2">
               <p className="font-semibold">{r.host.name} · {pick(r.title_ar, r.title_en) || r.code}</p>
               <p className="flex items-center gap-1 text-sm text-ink-muted"><MapPin className="size-4" aria-hidden />{r.branch.name}{r.branch.city ? ` — ${r.branch.city}` : ''}{r.distance_km != null ? ` · ${t('workspace.km', { n: r.distance_km })}` : ''}</p>
-              <p className="text-sm">{t('workspace.base_price')}: <span dir="ltr">{money(r.price_minor)}</span> {t(`workspace.per.${r.price_model}`)}</p>
-              <p className="text-sm">{t('workspace.price_label_base')} ({t('workspace.minutes', { n: Number(new URLSearchParams(query ?? '').get('duration_min')) || 120 })}): <span dir="ltr" className="font-semibold">{money(r.base_total_minor)}</span></p>
+              {r.period ? (
+                <p className="text-sm">{t(`workspace.period_price.${r.period}`)}: <span dir="ltr" className="font-semibold">{money(r.rent_minor)}</span> · {t('workspace.price_label_base')}: <span dir="ltr">{money(r.base_total_minor)}</span></p>
+              ) : <>
+                <p className="text-sm">{t('workspace.base_price')}: <span dir="ltr">{money(r.price_minor)}</span> {t(`workspace.per.${r.price_model}`)}</p>
+                <p className="text-sm">{t('workspace.price_label_base')} ({t('workspace.minutes', { n: Number(new URLSearchParams(query ?? '').get('duration_min')) || 120 })}): <span dir="ltr" className="font-semibold">{money(r.base_total_minor)}</span></p>
+              </>}
               <p className="flex items-center gap-1 text-xs text-ink-muted"><Star className="size-3.5" aria-hidden />{r.rating.average != null ? t('workspace.rating', { avg: r.rating.average, n: r.rating.count }) : t('workspace.no_rating')} · {t(`workspace.${r.booking_mode}`)}</p>
               {r.availability.free.slice(0, 3).map((w, i) => <p key={i} className="text-xs"><Badge tone="ok">{t('hosting.free')}</Badge> {when(w.start)} → {when(w.end)}</p>)}
             </button>
@@ -106,15 +128,19 @@ function ListingDrawer({ id, search, onClose, onBooked }: { id: string; search: 
   const { money, when } = useFmt();
   const msg = useErrorMessage();
   const toast = useToast();
+  const fmtDate = useCalendarDate();
   const date = search.get('date') ?? '';
+  const period = (search.get('period') as Period | null) ?? null;
   const duration = Number(search.get('duration_min') ?? 120);
-  const d = useApiQuery<any>(['ws-listing', id, date, duration], access.api(`/workspace/listings/${id}?date=${date}&duration_min=${duration}`));
+  const d = useApiQuery<any>(['ws-listing', id, date, duration, period], access.api(`/workspace/listings/${id}?date=${date}${period ? `&period=${period}` : `&duration_min=${duration}`}`));
   const [qty, setQty] = useState<Record<string, number>>({});
   const [start, setStart] = useState(search.get('start_time') ?? '');
   const addons = useMemo(() => Object.entries(qty).filter(([, n]) => n > 0).map(([addon_id, quantity]) => ({ addon_id, quantity })), [qty]);
   const [priced, setPriced] = useState<Priced | null>(null);
-  const price = useApiMutation<void, Priced>(() => api(access.api('/workspace/quote'), { body: { listing_id: id, duration_min: duration, addons } }), { onSuccess: (r) => setPriced(r) });
+  const price = useApiMutation<void, Priced>(() => api(access.api('/workspace/quote'), { body: period ? { listing_id: id, period, start_date: date, addons } : { listing_id: id, duration_min: duration, addons } }), { onSuccess: (r) => setPriced(r) });
   const book = useApiMutation<void, { id: string }>((_, ctx) => {
+    // A whole day / week / month: the server reserves the space's opening hours on each day of the period.
+    if (period) return api(access.api('/workspace/bookings'), { idempotencyKey: ctx.idempotencyKey, body: { listing_id: id, period, start_date: date, addons, terms_version: d.data.terms_version } });
     const tz = d.data.branch.timezone as string;
     const local = `${date}T${start}:00`;
     // The browser sends the wall-clock time with the branch's offset; the server validates everything.
@@ -146,14 +172,24 @@ function ListingDrawer({ id, search, onClose, onBooked }: { id: string; search: 
                 </li>))}</ul>
             </Card>
           ) : null}
+          {period && l.period_check ? (
+            <Card title={`${t(`workspace.booking_types.${period}`)} · ${t(`workspace.period_price.${period}`)}: ${money(l.rent_minor)}`}>
+              <div className="flex flex-col gap-1" data-testid="period-check">
+                <p>{t('workspace.period_covers', { from: fmtDate(l.period_check.start_date), to: fmtDate(l.period_check.end_date) })}</p>
+                {l.period_check.available
+                  ? <><p className="text-ink-muted">{t('workspace.period_open', { days: l.period_check.open_days, hours: Math.round(l.period_check.covered_min / 60) })}</p><p><Badge tone="ok">{t('workspace.period_available')}</Badge></p></>
+                  : <Alert tone="warn">{l.period_check.reason === 'no_open_hours' ? t('workspace.period_no_hours') : t('workspace.period_unavailable', { date: fmtDate(l.period_check.blocked_date) })}</Alert>}
+              </div>
+            </Card>
+          ) : null}
           <div className="flex flex-wrap items-end gap-2">
-            <Field label={t('workspace.start')}>{(p) => <Input {...p} type="time" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
+            {!period ? <Field label={t('workspace.start')}>{(p) => <Input {...p} type="time" value={start} onChange={(e) => setStart(e.target.value)} />}</Field> : null}
             <Button variant="outline" onClick={() => price.mutate()}>{t('workspace.total_with_addons')}</Button>
           </div>
-          {l.free.map((w: { start: string; end: string }, i: number) => <p key={i} className="text-xs"><CalendarClock className="inline size-3.5" aria-hidden /> {when(w.start)} → {when(w.end)}</p>)}
+          {!period ? l.free.map((w: { start: string; end: string }, i: number) => <p key={i} className="text-xs"><CalendarClock className="inline size-3.5" aria-hidden /> {when(w.start)} → {when(w.end)}</p>) : null}
           {priced ? <PriceBreakdown q={priced} /> : null}
           {book.error ? <FormErrorSummary message={msg(book.error)} /> : null}
-          <div><Button loading={book.isPending} disabled={!start || !date} onClick={() => book.mutate()}>{t('workspace.request')}</Button></div>
+          <div><Button loading={book.isPending} disabled={!date || (period ? !l.period_check?.available : !start)} onClick={() => book.mutate()}>{t('workspace.request')}</Button></div>
         </div>
       ) : null}
     </Drawer>
@@ -195,12 +231,13 @@ function PriceBreakdown({ q }: { q: Priced }) {
 function MyBookings({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => void }) {
   const { t } = useI18n();
   const { money, when } = useFmt();
+  const fmtDate = useCalendarDate();
   if (!rows.length) return <EmptyState title={t('hosting.empty.bookings')} />;
   return (
     <ul className="grid gap-3 md:grid-cols-2">{rows.map((r) => (
       <li key={r.id}><button type="button" onClick={() => onOpen(r.id)} className="flex w-full flex-col gap-1 rounded-2xl border border-line bg-surface p-4 text-start hover:border-line-strong focus-visible:outline-2">
         <div className="flex justify-between gap-2"><p className="font-semibold">{r.host.name} · {r.space_code}</p><Badge tone={TONE[r.status] ?? 'neutral'}>{t(`hosting.status.${r.status}`)}</Badge></div>
-        <p className="text-sm">{when(r.starts_at)} → {when(r.ends_at)}</p>
+        <p className="text-sm">{r.period_unit ? `${t(`workspace.booking_types.${r.period_unit}`)} · ${fmtDate(r.period_start!)} → ${fmtDate(r.period_end!)}` : `${when(r.starts_at)} → ${when(r.ends_at)}`}</p>
         <p className="text-sm"><span dir="ltr">{money(r.total_minor)}</span> <span dir="ltr" className="ms-2 text-xs text-ink-muted">{r.number}</span></p>
       </button></li>))}</ul>
   );

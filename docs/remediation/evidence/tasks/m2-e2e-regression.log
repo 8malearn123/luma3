@@ -1,0 +1,111 @@
+
+> luma@0.1.0 test:e2e /home/user/luma3
+> playwright test tests/e2e/hosting-journey.spec.ts
+
+[2m[WebServer] [22mTurbopack build encountered 1 warning:
+[2m[WebServer] [22m./src/server/infra/storage.ts:69:83
+[2m[WebServer] [22m[1m[33mWarning[39m: Dynamic filesystem access causes tracing of the whole project[22m
+[2m[WebServer] [22m  [90m67 |[0m ...
+[2m[WebServer] [22m  [90m68 |[0m ...
+[2m[WebServer] [22m[33m[1m>[0m [90m69 |[0m ...[36mnew[0m [33mLocalStorage[0m(path.resolve(process.cwd(), env().[33mSTORAGE_LOCAL_DIR[0m));
+[2m[WebServer] [22m  [90m   |[0m                     [33m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+[2m[WebServer] [22m  [90m70 |[0m ...
+[2m[WebServer] [22m  [90m71 |[0m ...
+[2m[WebServer] [22m  [90m72 |[0m ...
+[2m[WebServer] [22m
+[2m[WebServer] [22mStatic analysis determined that this filesystem access causes the whole project to be traced and included in the output.
+[2m[WebServer] [22mThis is usually unintentional and leads to all source files (including the public folder) to be deployed as part of the server code.
+[2m[WebServer] [22mThis can slow down deployments or lead to failures when size limits are exceeded.
+[2m[WebServer] [22mTo resolve this, you can
+[2m[WebServer] [22m- make sure the path is statically scoped to some subfolder, for example [32mpath.join(process.cwd(), 'data', bar)[39m, or
+[2m[WebServer] [22m- only use them in development, or
+[2m[WebServer] [22m- opt out by adding an ignore comment to the highlighted call: [32mpath.resolve(/*turbopackIgnore: true*/ ...)[39m, or
+[2m[WebServer] [22m- remove them.
+[2m[WebServer] [22m
+[2m[WebServer] [22mImport traces:
+[2m[WebServer] [22m  App Route:
+[2m[WebServer] [22m    ./src/server/infra/storage.ts
+[2m[WebServer] [22m    ./src/app/api/v1/media/[id]/route.ts
+[2m[WebServer] [22m
+[2m[WebServer] [22m  Server Component:
+[2m[WebServer] [22m    ./src/server/infra/storage.ts
+[2m[WebServer] [22m    ./src/server/domains/marketplace/listing.ts
+[2m[WebServer] [22m    ./src/server/domains/marketplace/index.ts
+[2m[WebServer] [22m    ./src/app/s/[slug]/layout.tsx
+[2m[WebServer] [22m
+[2m[WebServer] [22m
+[migrate] applying 0001_foundation.sql
+[migrate] applying 0002_identity_tenancy.sql
+[migrate] applying 0003_catalog_staff.sql
+[migrate] applying 0004_customers_booking.sql
+[migrate] applying 0005_commerce_payments_finance.sql
+[migrate] applying 0006_loyalty_gifts_memberships.sql
+[migrate] applying 0007_builder.sql
+[migrate] applying 0008_policy.sql
+[migrate] applying 0009_marketing_ai_analytics.sql
+[migrate] applying 0010_hardening.sql
+[migrate] applying 0011_null_tenant_inserts.sql
+[migrate] applying 0012_reference_plans.sql
+[migrate] applying 0013_settings_policy_confirmation.sql
+[migrate] applying 0014_asset_lookup.sql
+[migrate] applying 0015_notifications_read.sql
+[migrate] applying 0016_booking_revisions.sql
+[migrate] applying 0017_payments_sandbox.sql
+[migrate] applying 0018_groups_waitlist.sql
+[migrate] applying 0019_loyalty_gifts.sql
+[migrate] applying 0020_finance_docs.sql
+[migrate] applying 0021_platform_notifications.sql
+[migrate] applying 0022_conversion_sessions.sql
+[migrate] applying 0023_conventions_keep_revocations.sql
+[migrate] applying 0024_platform_evidence_access.sql
+[migrate] applying 0025_stored_files.sql
+[migrate] applying 0026_periodic_runs.sql
+[migrate] applying 0100_builder_publishing.sql
+[migrate] applying 0200_commerce_operations.sql
+[migrate] applying 0300_policy_customers.sql
+[migrate] applying 0400_marketing_analytics_ext.sql
+[migrate] applying 0500_platform_admin.sql
+[migrate] applying 0600_payroll.sql
+[migrate] applying 0600_stock_counts.sql
+[migrate] applying 0610_hr.sql
+[migrate] applying 0620_marketplace.sql
+[migrate] applying 0630_platform_admin_ext.sql
+[migrate] applying 0640_customer_experience.sql
+[migrate] applying 0650_business_dashboard.sql
+[migrate] applying 0660_expert_experience.sql
+[migrate] applying 0700_loom_core.sql
+[migrate] applying 0710_loom_planner.sql
+[migrate] applying 0720_loom_radar.sql
+[migrate] applying 0730_loom_memory.sql
+[migrate] applying 0740_loom_models.sql
+[migrate] applying 0750_loom_connectors.sql
+[migrate] applying 0800_inventory_locations.sql
+[migrate] applying 0801_inventory_plan_features.sql
+[migrate] applying 0810_workspace_hosting.sql
+[migrate] applying 0830_shop_payment_paths.sql
+[migrate] applying 0840_finance_summary_export.sql
+[migrate] applying 0841_workspace_linked_staff_guard.sql
+[migrate] applying 0870_loom_export_commission_reversals.sql
+[migrate] applying 0871_customer_bookings_staff_en.sql
+[migrate] applying 0872_demo_rename_rawsha.sql
+[migrate] applying 0880_workspace_long_bookings.sql
+[migrate] applied 55 migration(s)
+Seeded: 108 historical bookings, businesses noura-salon & lamar-makeup.
+Demo credentials written to ./.e2e/credentials.json (gitignored).
+
+Running 6 tests using 1 worker
+
+  ✓  1 [desktop] › tests/e2e/hosting-journey.spec.ts:92:1 › salon creates, edits and publishes a space with add-ons entirely in the UI (1.5s)
+  ✓  2 [desktop] › tests/e2e/hosting-journey.spec.ts:138:1 › expert searches, sees the price breakdown, books and pays in the sandbox (2.5s)
+  ✓  3 [desktop] › tests/e2e/hosting-journey.spec.ts:176:1 › expert places a client appointment inside the confirmed space; the salon sees none of it (1.0s)
+  ✓  4 [desktop] › tests/e2e/hosting-journey.spec.ts:201:1 › check-in with the reception code, a material add-on approved by the salon, check-out (2.3s)
+  ✓  5 [desktop] › tests/e2e/hosting-journey.spec.ts:221:1 › the settlement is visible on both sides, dues are paid, and both finance reports include hosting (3.8s)
+  ✓  6 [desktop] › tests/e2e/hosting-journey.spec.ts:256:1 › the hosting screens fit a 375 px phone without horizontal scrolling (828ms)
+
+  6 passed (54.2s)
+
+To open last HTML report run:
+[36m[39m
+[36m  pnpm exec playwright show-report[39m
+[36m[39m
+exit 0

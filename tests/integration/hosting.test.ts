@@ -10,7 +10,7 @@ import { resolveSession, SESSION_COOKIE } from '@/server/auth/service';
 import { resolveTenantAccess } from '@/server/tenancy/access';
 import { decideRequest, guestCheck, hostCheck } from '@/server/domains/hosting/bookings';
 import { hostingTx, lockBooking } from '@/server/domains/hosting/scope';
-import { cancellationOutcome, lateFee, quote, rentFor, WS_TRANSITIONS, canTransition } from '@/shared/schemas/hosting';
+import { cancellationOutcome, lateFee, periodDays, quote, rentFor, WS_TRANSITIONS, canTransition } from '@/shared/schemas/hosting';
 import * as resourceTypes from '@/app/api/v1/t/[tenantSlug]/resource-types/route';
 import * as resources from '@/app/api/v1/t/[tenantSlug]/resources/route';
 import * as services from '@/app/api/v1/t/[tenantSlug]/services/route';
@@ -597,6 +597,109 @@ describe('plans', () => {
     expect(['checked_in', 'in_use']).toContain(row.status);
     // The basic plan can still search and book (workspace.book on every plan).
     expect((await x.owner.call(search.GET, { params: { tenantSlug: x.slug }, query: { date: futureDate(20) } })).status).toBe(200);
+  });
+});
+
+// ── Task M2: a whole day / week / month ─────────────────────────────────────
+const requestPeriod = (x: Expert, listingId: string, period: 'day' | 'week' | 'month', startDate: string, extra: Record<string, unknown> = {}) =>
+  x.owner.call(wsBookings.POST, { params: { tenantSlug: x.slug }, body: { listing_id: listingId, period, start_date: startDate, ...extra }, idempotencyKey: true });
+const allocsOf = (id: string) => withSystem('test: space allocations', (trx) => trx.selectFrom('booking_allocations')
+  .select(['resource_id', 'staff_id', 'state', sql<Date>`lower(during)`.as('s'), sql<Date>`upper(during)`.as('e')]).where('workspace_booking_id', '=', id).orderBy('during').execute());
+
+describe('long bookings: day / week / month (task M2)', () => {
+  it('periodDays: a day, 7 days, and a month up to the same date next month (clamped)', () => {
+    expect(periodDays('day', '2027-03-10')).toEqual(['2027-03-10']);
+    expect(periodDays('week', '2027-03-10')).toEqual(['2027-03-10', '2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15', '2027-03-16']);
+    expect(periodDays('month', '2027-03-10')).toHaveLength(31); // 10 Mar → 9 Apr
+    expect(periodDays('month', '2027-01-31').at(-1)).toBe('2027-02-27'); // clamped to 28 Feb, exclusive
+    expect(periodDays('month', '2028-01-31').at(-1)).toBe('2028-02-28'); // leap year: 29 Feb exclusive
+    const q = quote({ price_model: 'fixed_hour', price_minor: 5000, period_min: null, addons_discount_bp: 0 }, 14 * 60 * 7, [], { rate_bp: 1500, prices_include_tax: false }, { rentMinor: 150000 });
+    expect(q).toMatchObject({ rent_minor: 150000, tax_minor: 22500, total_minor: 172500 });
+  });
+
+  it('owner prices a week; the expert finds it, books it, and the chair is reserved only during each day\'s open hours', async () => {
+    const h = await makeHost();
+    const l = await listSpace(h, { day_price_minor: 30000, week_price_minor: 150000, addons: [] });
+    const x = await makeExpert();
+    const start = futureDate(10);
+
+    const found = await x.owner.call(search.GET, { params: { tenantSlug: x.slug }, query: { date: start, period: 'week' } });
+    expect(found.status, JSON.stringify(found.body)).toBe(200);
+    const card = found.body.data.results.find((r: { id: string }) => r.id === l.id);
+    expect(card).toMatchObject({ rent_minor: 150000, period: 'week', availability: { fits: true } });
+    // A month is not offered by this space: it is not listed for a month search.
+    const month = await x.owner.call(search.GET, { params: { tenantSlug: x.slug }, query: { date: start, period: 'month' } });
+    expect(month.body.data.results.map((r: { id: string }) => r.id)).not.toContain(l.id);
+
+    const q = await x.owner.call(wsQuote.POST, { params: { tenantSlug: x.slug }, body: { listing_id: l.id, period: 'week', start_date: start } });
+    expect(q.body.data).toMatchObject({ rent_minor: 150000, total_minor: 172500 });
+
+    const r = await requestPeriod(x, l.id, 'week', start);
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.data).toMatchObject({ period_unit: 'week', period_start: start, period_end: periodDays('week', start)[6], rent_minor: 150000, total_minor: 172500 });
+    const allocs = await allocsOf(r.body.data.id);
+    const chair = allocs.filter((a) => a.resource_id === h.chair1), self = allocs.filter((a) => a.staff_id === x.me);
+    expect(chair).toHaveLength(7);
+    expect(self).toHaveLength(7);
+    for (const a of chair) {
+      const s0 = DateTime.fromJSDate(a.s, { zone: 'Asia/Riyadh' }), e0 = DateTime.fromJSDate(a.e, { zone: 'Asia/Riyadh' });
+      expect([s0.toFormat('HH:mm'), e0.toFormat('HH:mm')]).toEqual(['08:00', '22:00']); // nights stay free
+    }
+    const lines = await withSystem('test', (trx) => trx.selectFrom('workspace_booking_lines').select(['kind', 'description', 'amount_minor']).where('workspace_booking_id', '=', r.body.data.id).where('kind', '=', 'rent').execute());
+    expect(lines[0]).toMatchObject({ amount_minor: 150000, description: expect.stringContaining('1 week') });
+
+    // Paying confirms the whole week.
+    await payFor(x, r.body.data.id);
+    const g = await x.owner.call(wsBooking.GET, { params: { tenantSlug: x.slug, id: r.body.data.id } });
+    expect(g.body.data.status).toBe('confirmed');
+    expect((await allocsOf(r.body.data.id)).every((a) => a.state === 'confirmed')).toBe(true);
+
+    // The host sees it as one booking for that week.
+    const host = await h.owner.call(hostBookings.GET, { params: { tenantSlug: h.slug } });
+    expect(host.body.data.find((b: { id: string }) => b.id === r.body.data.id)).toMatchObject({ period_unit: 'week', period_start: start });
+  });
+
+  it('a period with any conflicting booking inside it is refused and nothing is reserved', async () => {
+    const h = await makeHost();
+    const l = await listSpace(h, { day_price_minor: 30000, week_price_minor: 150000, addons: [] });
+    const first = await makeExpert(), second = await makeExpert();
+    const start = futureDate(12);
+    // Someone already has the chair for two hours on the 4th day.
+    expect((await request(first, l.id, at(periodDays('week', start)[3]!, '12:00'))).status).toBe(201);
+    const r = await requestPeriod(second, l.id, 'week', start);
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('slot_unavailable');
+    expect(r.body.error.details).toMatchObject({ date: periodDays('week', start)[3] });
+    const mine = await withSystem('test', (trx) => trx.selectFrom('workspace_bookings').select('id').where('guest_tenant_id', '=', second.tenantId).execute());
+    expect(mine).toHaveLength(0);
+    // A day before the conflict is still free.
+    expect((await requestPeriod(second, l.id, 'day', start)).status).toBe(201);
+  });
+
+  it('a booked week blocks hourly requests inside it; a period the host does not offer is refused', async () => {
+    const h = await makeHost();
+    const l = await listSpace(h, { day_price_minor: 30000, week_price_minor: 150000, addons: [] });
+    const a = await makeExpert(), b = await makeExpert();
+    const start = futureDate(15);
+    expect((await requestPeriod(a, l.id, 'week', start)).status).toBe(201);
+    const inside = await request(b, l.id, at(periodDays('week', start)[2]!, '10:00'));
+    expect(inside.status).toBe(409);
+    const notOffered = await requestPeriod(b, l.id, 'month', futureDate(40));
+    expect(notOffered.status).toBe(422);
+    expect(notOffered.body.error.code).toBe('period_not_offered');
+    // Mixing an hourly start with a period is refused.
+    const mixed = await b.owner.call(wsBookings.POST, { params: { tenantSlug: b.slug }, body: { listing_id: l.id, period: 'day', start_date: futureDate(30), start: iso(at(futureDate(30), '10:00')), duration_min: 60 }, idempotencyKey: true });
+    expect(mixed.status).toBe(422);
+  });
+
+  it('owner saves and clears period prices on a listing', async () => {
+    const h = await makeHost();
+    const l = await listSpace(h, { day_price_minor: 30000, month_price_minor: 500000, addons: [] });
+    const one = await h.owner.call(listingOne.GET, { params: { tenantSlug: h.slug, id: l.id } });
+    expect(one.body.data).toMatchObject({ day_price_minor: 30000, week_price_minor: null, month_price_minor: 500000 });
+    const up = await h.owner.call(listingOne.PATCH, { params: { tenantSlug: h.slug, id: l.id }, body: { month_price_minor: null, week_price_minor: 140000, version: one.body.data.version } });
+    expect(up.status, JSON.stringify(up.body)).toBe(200);
+    expect(up.body.data).toMatchObject({ week_price_minor: 140000, month_price_minor: null });
   });
 });
 

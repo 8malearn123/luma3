@@ -4393,6 +4393,9 @@ export interface WorkspaceBookings {
   listing_terms_version: number;
   number: string;
   occupied: string;
+  period_end: string | null;
+  period_start: string | null;
+  period_unit: string | null;
   paid_minor: Generated<number>;
   payment_status: Generated<string>;
   qr_token: string;
@@ -4452,7 +4455,10 @@ export interface WorkspaceListings {
   percent_bp: number | null;
   period_min: number | null;
   photo_asset_ids: Generated<string[]>;
+  day_price_minor: number | null;
+  month_price_minor: number | null;
   price_minor: Generated<number>;
+  week_price_minor: number | null;
   price_model: Generated<string>;
   published_at: Timestamp | null;
   resource_id: string;

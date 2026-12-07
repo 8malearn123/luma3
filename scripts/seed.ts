@@ -299,6 +299,8 @@ async function main() {
   const listing = await createListing(access, actor, {
     branch_id: noura.branchId, resource_id: chair1.id, code: 'K-1', title_ar: 'كرسي تجميل بإضاءة', title_en: 'Beauty chair with lighting', space_type: 'chair',
     description_ar: 'كرسي قريب من النافذة بإضاءة طبيعية ومرآة كبيرة (بيانات تجريبية).', price_model: 'fixed_hour', price_minor: 5000,
+    // Task M2: a whole day / week / month at separate prices (test values).
+    day_price_minor: 35000, week_price_minor: 180000, month_price_minor: 600000,
     min_duration_min: 60, max_duration_min: 480, setup_buffer_min: 0, cleanup_buffer_min: 15, booking_mode: 'instant', addons_discount_bp: 1000,
     cancellation_terms: { free_until_hours: 24, fee_bp: 5000 }, late_terms: { grace_min: 10, mode: 'per_15min', amount_minor: 1000 },
     access_instructions_ar: 'استقبال الفرع، الدور الأرضي. أبرزي رمز QR عند الوصول. (تعليمات تجريبية)', own_materials_policy_ar: 'يسمح بإحضار موادكِ الخاصة.',
