@@ -24,7 +24,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: { default: data.tenant.name, template: `%s · ${data.tenant.name}` },
     description: tagline ?? undefined,
     robots: { index: true, follow: true },
-    icons: data.brand.logo_asset_id ? { icon: `/api/v1/media/${data.brand.logo_asset_id}` } : undefined,
+    // The store's own icon in the browser tab and on the phone home screen (the business's
+    // logo; LUMA's icon when it has none — see app-icon/[size]/route.tsx).
+    icons: {
+      icon: data.brand.logo_asset_id
+        ? [{ url: `/api/v1/media/${data.brand.logo_asset_id}` }]
+        : [{ url: '/brand/icons/favicon-32.png', sizes: '32x32', type: 'image/png' }],
+      apple: [{ url: `/s/${slug}/app-icon/180`, sizes: '180x180', type: 'image/png' }],
+    },
+    manifest: `/s/${slug}/manifest.webmanifest`,
+    appleWebApp: { capable: true, title: data.tenant.name, statusBarStyle: 'default' },
     openGraph: { title: data.tenant.name, description: tagline ?? undefined, siteName: data.tenant.name },
   };
 }

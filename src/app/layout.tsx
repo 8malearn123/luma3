@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { LUMA_APP_ICONS } from '@/shared/app-icons';
 import { getLocale } from '@/i18n/server';
 import { dir } from '@/i18n';
 import { Providers } from '@/ui/providers';
@@ -10,7 +11,7 @@ import { parseThemePref, THEME_COOKIE } from '@/ui/shell/theme';
 export const metadata: Metadata = {
   title: { default: 'LUMA — لوما', template: '%s · LUMA' },
   description: 'LUMA — Your Beauty, Our Expertise. منصة الصالونات والخبيرات.',
-  icons: { icon: '/brand/luma-mark.svg' },
+  ...LUMA_APP_ICONS,
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#5B3764' };
