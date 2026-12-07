@@ -101,7 +101,7 @@ async function catalogRefs(trx: Tx, tenantId: string) {
   const [services, products, staff, categories, packages, branches, assets] = await Promise.all([
     trx.selectFrom('services').select(['id', 'name_ar', 'name_en', 'is_active', 'is_visible', 'archived_at', 'category_id']).where('tenant_id', '=', tenantId).orderBy('sort').execute(),
     trx.selectFrom('products').select(['id', 'name_ar', 'name_en', 'status', 'is_visible', 'category_id']).where('tenant_id', '=', tenantId).orderBy('sort').execute(),
-    trx.selectFrom('staff_profiles').select(['id', 'display_name', 'display_name_en', 'is_active', 'is_public', 'archived_at']).where('tenant_id', '=', tenantId).orderBy('sort').execute(),
+    trx.selectFrom('staff_profiles').select(['id', 'display_name', 'display_name_en', 'is_active', 'is_public', 'archived_at']).where('tenant_id', '=', tenantId).where('staff_kind', '<>', 'employee').orderBy('sort').execute(),
     trx.selectFrom('categories').select(['id', 'kind', 'name_ar', 'name_en', 'is_visible', 'archived_at']).where('tenant_id', '=', tenantId).orderBy('sort').execute(),
     trx.selectFrom('service_packages').select(['id', 'name_ar', 'name_en', 'is_active', 'is_visible', 'archived_at']).where('tenant_id', '=', tenantId).orderBy('created_at').execute(),
     trx.selectFrom('branches').select(['id', 'name', 'status', 'is_primary']).where('tenant_id', '=', tenantId).orderBy('created_at').execute(),

@@ -8,15 +8,15 @@ import type { SessionUser } from '../../auth/service';
 import type { TenantAccess } from '../../tenancy/access';
 import { releaseExpiredHolds } from '../booking/service';
 import { activeAccount, createWorkspaceCheckout, refundWorkspaceDue } from '../payments/service';
-import { requestFits } from './availability';
+import { longPeriodFits, requestFits } from './availability';
 import {
   availableUnits, bookingLines, extraWithTax, issueWorkspaceInvoice, postBookingPaid, postExtraCharge, postExtraPaid, postRefund,
   returnAddonStock, sellAddonStock, splitLines, statement, taxRuleFor, type LineRow,
 } from './money';
 import { asSystem, hostingTx, lockBooking, lockFor, newCheckInCode, newQrToken, nextWorkspaceNumber, recordEvent, type WsRow } from './scope';
 import {
-  APPROVAL_HOLD_MIN, PAYMENT_HOLD_MIN, WS_TRANSITIONS, canTransition, cancellationOutcome, lateFee, quote,
-  type CancellationTerms, type LateTerms, type QuoteAddon, type RequestInput, type TaxRule, type WsAction, type WsActor, type WsStatus,
+  APPROVAL_HOLD_MIN, PAYMENT_HOLD_MIN, WS_TRANSITIONS, canTransition, cancellationOutcome, lateFee, periodDays, quote,
+  type CancellationTerms, type LateTerms, type LongPeriod, type QuoteAddon, type RequestInput, type TaxRule, type WsAction, type WsActor, type WsStatus,
 } from '@/shared/schemas/hosting';
 
 /**
@@ -43,6 +43,8 @@ type Snapshot = {
   own_materials_policy_ar: string | null; own_materials_policy_en: string | null;
   setup_buffer_min: number; cleanup_buffer_min: number; terms_version: number; captured_at: string;
   quote: { rent_minor: number; addons_minor: number; discount_minor: number; tax_minor: number; total_minor: number; base_total_minor: number };
+  /** Task M2: a whole day / week / month (the host's price for that period, the covered dates and minutes). */
+  period?: { unit: LongPeriod; start_date: string; end_date: string; price_minor: number; covered_min: number; windows: number };
 };
 
 const MIN = 60_000;
@@ -112,7 +114,7 @@ export async function expireLapsed(trx: Tx, now = new Date(), filter: { resource
 async function guestStaffId(trx: Tx, access: TenantAccess) {
   if (access.staffProfileId) return access.staffProfileId;
   const s = await trx.selectFrom('staff_profiles').select('id').where('tenant_id', '=', access.tenantId).where('archived_at', 'is', null).where('is_active', '=', true)
-    .orderBy('sort').orderBy('created_at').executeTakeFirst();
+    .where('staff_kind', '<>', 'employee').orderBy('sort').orderBy('created_at').executeTakeFirst();
   if (!s) throw Errors.invalid('provider_profile_required', 'Your workspace needs a provider profile to book a space');
   return s.id;
 }
@@ -129,12 +131,20 @@ export async function requestSpace(access: TenantAccess, user: SessionUser, acto
     if (!(await activeAccount(trx, l.tenant_id))) throw Errors.unavailable('payments_unavailable', 'This salon cannot take payments right now');
     if (input.terms_version && input.terms_version !== l.terms_version) throw Errors.conflict('terms_changed', 'The space terms changed. Please review them again.', { terms_version: l.terms_version });
 
-    const start = new Date(input.start);
-    const end = new Date(start.getTime() + input.duration_min * MIN);
-    if (start <= now) throw Errors.invalid('in_past', 'Choose a future time');
-    if (start.getTime() > now.getTime() + 120 * 86_400_000) throw Errors.invalid('beyond_booking_window');
-    if (input.duration_min < l.min_duration_min || input.duration_min > l.max_duration_min) {
-      throw Errors.invalid('invalid_duration', 'Duration is outside what this space allows', { min: l.min_duration_min, max: l.max_duration_min });
+    // By the hour (start + duration) or a whole day / week / month (task M2).
+    const longUnit = input.period ?? null;
+    const days = longUnit ? periodDays(longUnit, input.start_date!) : null;
+    const longPrice = longUnit ? ({ day: l.day_price_minor, week: l.week_price_minor, month: l.month_price_minor } as const)[longUnit] : null;
+    if (longUnit) {
+      if (!longPrice) throw Errors.invalid('period_not_offered', 'This space is not offered for that period', { period: longUnit });
+      if (new Date(`${input.start_date}T00:00:00Z`).getTime() > now.getTime() + 120 * 86_400_000) throw Errors.invalid('beyond_booking_window');
+    } else {
+      const s0 = new Date(input.start!);
+      if (s0 <= now) throw Errors.invalid('in_past', 'Choose a future time');
+      if (s0.getTime() > now.getTime() + 120 * 86_400_000) throw Errors.invalid('beyond_booking_window');
+      if (input.duration_min! < l.min_duration_min || input.duration_min! > l.max_duration_min) {
+        throw Errors.invalid('invalid_duration', 'Duration is outside what this space allows', { min: l.min_duration_min, max: l.max_duration_min });
+      }
     }
     const staffId = await guestStaffId(trx, access);
     const branch = await trx.selectFrom('branches').select(['id', 'name', 'address', 'city', 'latitude', 'longitude', 'timezone', 'phone']).where('id', '=', l.branch_id).executeTakeFirstOrThrow();
@@ -162,14 +172,29 @@ export async function requestSpace(access: TenantAccess, user: SessionUser, acto
       });
     }
     const tax = await taxRuleFor(trx, l.tenant_id);
-    const q = quote({ price_model: l.price_model, price_minor: l.price_minor, period_min: l.period_min, addons_discount_bp: l.addons_discount_bp }, input.duration_min, addons, tax);
     const extraResources = [...new Set([...l.included_resource_ids, ...addons.filter((a) => a.resource_id).map((a) => a.resource_id!)])];
 
     // Free stale holds that could block this request, then check (advisory) and allocate (final).
     await expireLapsed(trx, now, { resourceIds: [l.resource_id, ...extraResources], guestStaffId: staffId });
     await releaseExpiredHolds(trx, [staffId], [l.resource_id, ...extraResources]);
-    const fit = await requestFits(trx, l, start, end, extraResources, now);
-    if (!fit.ok) throw Errors.conflict(fit.reason, 'This time is not available for this space');
+    // Chair windows (with buffers) and the expert's own windows; one window for an hourly booking.
+    let chairWindows: Array<{ start: number; end: number }>, guestWindows: Array<{ start: number; end: number }>, coveredMin: number;
+    if (longUnit) {
+      const fit = await longPeriodFits(trx, l, days!, extraResources, now);
+      if (!fit.ok) throw Errors.conflict(fit.reason === 'in_past' ? 'in_past' : fit.reason, fit.reason === 'no_open_hours' ? 'This space has no open hours in that period' : 'This period is not available for this space', { date: fit.date });
+      chairWindows = fit.windows; guestWindows = fit.windows;
+      coveredMin = fit.windows.reduce((a, w) => a + (w.end - w.start) / MIN, 0);
+    } else {
+      const s0 = new Date(input.start!), e0 = new Date(s0.getTime() + input.duration_min! * MIN);
+      const fit = await requestFits(trx, l, s0, e0, extraResources, now);
+      if (!fit.ok) throw Errors.conflict(fit.reason, 'This time is not available for this space');
+      chairWindows = [fit.occ]; guestWindows = [{ start: s0.getTime(), end: e0.getTime() }];
+      coveredMin = input.duration_min!;
+    }
+    const start = new Date(guestWindows[0]!.start), end = new Date(guestWindows[guestWindows.length - 1]!.end);
+    const occAll = { start: chairWindows[0]!.start, end: chairWindows[chairWindows.length - 1]!.end };
+    const q = quote({ price_model: l.price_model, price_minor: l.price_minor, period_min: l.period_min, addons_discount_bp: l.addons_discount_bp }, coveredMin, addons, tax, longUnit ? { rentMinor: longPrice! } : {});
+    const period = longUnit ? { unit: longUnit, start_date: days![0]!, end_date: days![days!.length - 1]!, price_minor: longPrice!, covered_min: coveredMin, windows: chairWindows.length } : undefined;
 
     const snapshot: Snapshot = {
       listing_id: l.id, code: l.code, title_ar: l.title_ar, title_en: l.title_en, space_type: l.space_type, price_model: l.price_model, price_minor: l.price_minor,
@@ -179,6 +204,7 @@ export async function requestSpace(access: TenantAccess, user: SessionUser, acto
       own_materials_policy_ar: l.own_materials_policy_ar, own_materials_policy_en: l.own_materials_policy_en,
       setup_buffer_min: l.setup_buffer_min, cleanup_buffer_min: l.cleanup_buffer_min, terms_version: l.terms_version, captured_at: now.toISOString(),
       quote: { rent_minor: q.rent_minor, addons_minor: q.addons_minor, discount_minor: q.discount_minor, tax_minor: q.tax_minor, total_minor: q.total_minor, base_total_minor: q.base_total_minor },
+      ...(period ? { period } : {}),
     };
     const guest = await trx.selectFrom('tenants as t').leftJoin('staff_profiles as s', (j) => j.on('s.id', '=', staffId).onRef('s.tenant_id', '=', 't.id'))
       .select(['t.name', 't.slug', 's.display_name']).where('t.id', '=', access.tenantId).executeTakeFirstOrThrow();
@@ -187,7 +213,8 @@ export async function requestSpace(access: TenantAccess, user: SessionUser, acto
     const number = await nextWorkspaceNumber(trx, l.tenant_id);
     const created = await trx.insertInto('workspace_bookings').values({
       host_tenant_id: l.tenant_id, guest_tenant_id: access.tenantId, number, listing_id: l.id, resource_id: l.resource_id, branch_id: l.branch_id,
-      guest_staff_id: staffId, guest_user_id: user.userId, starts_at: start, ends_at: end, timezone: branch.timezone, occupied: range(fit.occ.start, fit.occ.end),
+      guest_staff_id: staffId, guest_user_id: user.userId, starts_at: start, ends_at: end, timezone: branch.timezone, occupied: range(occAll.start, occAll.end),
+      period_unit: period?.unit ?? null, period_start: period?.start_date ?? null, period_end: period?.end_date ?? null,
       status: 'requested', booking_mode: l.booking_mode, terms_snapshot: JSON.stringify(snapshot), listing_terms_version: l.terms_version, currency: l.currency,
       rent_minor: q.rent_minor, addons_minor: q.addons_minor, discount_minor: q.discount_minor, tax_minor: q.tax_minor, total_minor: q.total_minor,
       hold_expires_at: holdUntil, approval_deadline: l.booking_mode === 'approval' ? holdUntil : null,
@@ -202,10 +229,15 @@ export async function requestSpace(access: TenantAccess, user: SessionUser, acto
 
     // Final authority: exclusion constraints. Stable order (host resources, then guest staff) avoids deadlocks.
     try {
+      // One allocation per window (a long booking reserves each day's open hours only).
       for (const resourceId of [l.resource_id, ...extraResources.sort()]) {
-        await trx.insertInto('booking_allocations').values({ tenant_id: l.tenant_id, workspace_booking_id: created.id, resource_id: resourceId, during: range(fit.occ.start, fit.occ.end), state: 'held', expires_at: holdUntil }).execute();
+        for (const w of chairWindows) {
+          await trx.insertInto('booking_allocations').values({ tenant_id: l.tenant_id, workspace_booking_id: created.id, resource_id: resourceId, during: range(w.start, w.end), state: 'held', expires_at: holdUntil }).execute();
+        }
       }
-      await trx.insertInto('booking_allocations').values({ tenant_id: access.tenantId, workspace_booking_id: created.id, staff_id: staffId, during: range(start.getTime(), end.getTime()), state: 'held', expires_at: holdUntil }).execute();
+      for (const w of guestWindows) {
+        await trx.insertInto('booking_allocations').values({ tenant_id: access.tenantId, workspace_booking_id: created.id, staff_id: staffId, during: range(w.start, w.end), state: 'held', expires_at: holdUntil }).execute();
+      }
     } catch (e) {
       if (isPgCode(e, '23P01')) {
         const self = (e as { constraint?: string }).constraint?.startsWith('booking_allocations_staff');
@@ -218,7 +250,7 @@ export async function requestSpace(access: TenantAccess, user: SessionUser, acto
       const a = addons.find((y) => y.addon_id === x.addon_id);
       return {
         workspace_booking_id: created.id, host_tenant_id: l.tenant_id, guest_tenant_id: access.tenantId, kind: x.kind, status: 'approved', charge_group: 'booking',
-        description: x.kind === 'rent' ? `Space ${l.code} — ${input.duration_min} min` : x.kind === 'discount' ? `Add-ons discount ${l.addons_discount_bp / 100}%` : x.kind === 'tax' ? (tax.label ?? 'Tax') : x.description,
+        description: x.kind === 'rent' ? (period ? `Space ${l.code} — 1 ${period.unit} (${period.start_date} → ${period.end_date})` : `Space ${l.code} — ${input.duration_min} min`) : x.kind === 'discount' ? `Add-ons discount ${l.addons_discount_bp / 100}%` : x.kind === 'tax' ? (tax.label ?? 'Tax') : x.description,
         addon_id: x.addon_id ?? null, product_variant_id: a?.product_variant_id ?? null, resource_id: a?.resource_id ?? null,
         quantity: x.quantity, unit_price_minor: x.unit_price_minor, amount_minor: x.amount_minor, tax_included: !!x.tax_included, created_by: user.userId,
       };
@@ -721,7 +753,7 @@ export async function reviewSpace(access: TenantAccess, actor: AuditActor, id: s
 // ── Views ───────────────────────────────────────────────────────────────────
 const COMMON = ['id', 'number', 'listing_id', 'status', 'booking_mode', 'payment_status', 'settlement_status', 'starts_at', 'ends_at', 'timezone', 'currency',
   'rent_minor', 'addons_minor', 'discount_minor', 'tax_minor', 'total_minor', 'paid_minor', 'refunded_minor', 'hold_expires_at', 'approval_deadline',
-  'checked_in_at', 'checked_out_at', 'confirmed_at', 'completed_at', 'cancelled_at', 'cancel_source', 'cancel_reason', 'guest_note', 'host_note', 'version', 'created_at'] as const;
+  'checked_in_at', 'checked_out_at', 'confirmed_at', 'completed_at', 'cancelled_at', 'cancel_source', 'cancel_reason', 'guest_note', 'host_note', 'version', 'created_at', 'period_unit', 'period_start', 'period_end'] as const;
 
 function pickCommon(w: NonNullable<WsRow>) {
   return Object.fromEntries(COMMON.map((k) => [k, w[k]])) as Pick<NonNullable<WsRow>, (typeof COMMON)[number]>;
@@ -797,7 +829,7 @@ export async function guestInvoice(access: TenantAccess, id: string, invoiceId: 
   });
 }
 
-const LIST_FIELDS = ['id', 'number', 'listing_id', 'status', 'payment_status', 'settlement_status', 'starts_at', 'ends_at', 'timezone', 'total_minor', 'paid_minor', 'refunded_minor', 'currency', 'hold_expires_at', 'booking_mode'] as const;
+const LIST_FIELDS = ['id', 'number', 'listing_id', 'status', 'payment_status', 'settlement_status', 'starts_at', 'ends_at', 'timezone', 'total_minor', 'paid_minor', 'refunded_minor', 'currency', 'hold_expires_at', 'booking_mode', 'period_unit', 'period_start', 'period_end'] as const;
 
 function displayStatus(r: { status: string; hold_expires_at: Date | null }, now: Date) {
   return ['pending_approval', 'held', 'pending_payment'].includes(r.status) && r.hold_expires_at && r.hold_expires_at <= now ? 'expired' : r.status;

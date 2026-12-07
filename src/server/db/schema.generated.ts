@@ -3274,6 +3274,7 @@ export interface ResourceTypes {
   id: Generated<string>;
   name_ar: string | null;
   name_en: string | null;
+  role: Generated<string>;
   tenant_id: string;
 }
 
@@ -3530,6 +3531,105 @@ export interface SettlementStatements {
   updated_at: Generated<Timestamp>;
 }
 
+export interface RosterTasks {
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  name_ar: string | null;
+  name_en: string | null;
+  sort: Generated<number>;
+  tenant_id: string;
+  tone: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface DayRosters {
+  branch_id: string;
+  closes_at: string;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: Generated<string>;
+  mode: string;
+  notes: string | null;
+  on_date: string;
+  opens_at: string;
+  published_at: Timestamp | null;
+  slot_min: number | null;
+  status: Generated<string>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
+export interface RosterShifts {
+  end_time: string;
+  id: Generated<string>;
+  label: string;
+  roster_id: string;
+  sort: Generated<number>;
+  start_time: string;
+  tenant_id: string;
+}
+
+export interface RosterPeople {
+  roster_id: string;
+  sort: Generated<number>;
+  staff_id: string;
+  tenant_id: string;
+}
+
+export interface RosterCells {
+  end_time: string;
+  id: Generated<string>;
+  note: string | null;
+  roster_id: string;
+  shift_id: string | null;
+  staff_id: string;
+  start_time: string;
+  task_id: string | null;
+  tenant_id: string;
+}
+
+export interface FinancePolicies {
+  created_at: Generated<Timestamp>;
+  direct_costs_bp: number | null;
+  operating_bp: number | null;
+  products_bp: number | null;
+  profit_bp: number | null;
+  salaries_bp: number | null;
+  tenant_id: string;
+  tolerance_bp: Generated<number>;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+}
+
+export interface SeatUsages {
+  branch_id: string;
+  cancel_reason: string | null;
+  cancelled_at: Timestamp | null;
+  cancelled_by: string | null;
+  consumption_id: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  device_resource_id: string | null;
+  during: string;
+  id: Generated<string>;
+  inventory_item_id: string | null;
+  kind: string;
+  movement_id: string | null;
+  note: string | null;
+  on_date: string;
+  quantity: Numeric | null;
+  seat_id: string;
+  staff_id: string | null;
+  status: Generated<string>;
+  tenant_id: string;
+  total_cost_minor: number | null;
+  unit: string | null;
+  unit_cost_minor: Numeric | null;
+}
+
 export interface ShiftOverrides {
   branch_id: string;
   created_at: Generated<Timestamp>;
@@ -3653,6 +3753,12 @@ export interface StaffProfiles {
   title_ar: string | null;
   title_en: string | null;
   updated_at: Generated<Timestamp>;
+  staff_kind: Generated<string>;
+  department: string | null;
+  job_phone: string | null;
+  job_email: string | null;
+  hire_date: string | null;
+  employment_type: string | null;
 }
 
 export interface StockBalances {
@@ -4393,6 +4499,9 @@ export interface WorkspaceBookings {
   listing_terms_version: number;
   number: string;
   occupied: string;
+  period_end: string | null;
+  period_start: string | null;
+  period_unit: string | null;
   paid_minor: Generated<number>;
   payment_status: Generated<string>;
   qr_token: string;
@@ -4452,7 +4561,10 @@ export interface WorkspaceListings {
   percent_bp: number | null;
   period_min: number | null;
   photo_asset_ids: Generated<string[]>;
+  day_price_minor: number | null;
+  month_price_minor: number | null;
   price_minor: Generated<number>;
+  week_price_minor: number | null;
   price_model: Generated<string>;
   published_at: Timestamp | null;
   resource_id: string;
@@ -4747,6 +4859,13 @@ export interface DB {
   sessions: Sessions;
   settlement_statements: SettlementStatements;
   shift_overrides: ShiftOverrides;
+  day_rosters: DayRosters;
+  finance_policies: FinancePolicies;
+  seat_usages: SeatUsages;
+  roster_cells: RosterCells;
+  roster_people: RosterPeople;
+  roster_shifts: RosterShifts;
+  roster_tasks: RosterTasks;
   site_drafts: SiteDrafts;
   site_versions: SiteVersions;
   staff_branch_assignments: StaffBranchAssignments;

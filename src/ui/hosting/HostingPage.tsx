@@ -25,7 +25,7 @@ type Detail = Row & {
   material_requests: Array<{ id: string; addon_id: string; quantity: number; note: string | null; status: string }>;
   settlements: Array<{ id: string; version: number; approved_at: string }>;
 };
-type Listing = { id: string; code: string; title_ar: string | null; title_en: string | null; status: string; price_model: string; price_minor: number; booking_mode: string; version: number; resource_name: string; branch_name: string };
+type Listing = { id: string; code: string; title_ar: string | null; title_en: string | null; status: string; price_model: string; price_minor: number; booking_mode: string; version: number; resource_name: string; branch_name: string; day_price_minor: number | null; week_price_minor: number | null; month_price_minor: number | null };
 
 const TABS = ['requests', 'bookings', 'spaces', 'chairs', 'money'] as const;
 /** The server records a late-fee line as «Late check-out: N min (grace G min)»; shown in the reader's language. */
@@ -220,6 +220,9 @@ function Spaces() {
             <div className="flex items-start justify-between gap-2"><p className="min-w-0 font-semibold">{l.code} · {pick(l.title_ar, l.title_en) || l.resource_name}</p><Badge tone={l.status === 'published' ? 'ok' : 'neutral'}>{t(`hosting.status.${l.status}`)}</Badge></div>
             <p className="text-sm text-ink-muted">{l.resource_name} · {l.branch_name} · {t(`hosting.listing.modes.${l.booking_mode}`)}</p>
             <p className="text-sm"><span dir="ltr">{money(l.price_minor)}</span> {t(`workspace.per.${l.price_model}`)}</p>
+            {(['day', 'week', 'month'] as const).some((u) => l[`${u}_price_minor`]) ? (
+              <p className="text-xs text-ink-muted">{(['day', 'week', 'month'] as const).filter((u) => l[`${u}_price_minor`]).map((u) => `${t(`workspace.period_price.${u}`)}: ${money(l[`${u}_price_minor`])}`).join(' · ')}</p>
+            ) : null}
             {manage ? <div className="mt-2 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => setEdit(l.id)}>{t('hosting.listing.edit')}</Button>
               {l.status !== 'published' ? <Button size="sm" loading={status.isPending && status.variables?.id === l.id} onClick={() => status.mutate({ id: l.id, status: 'published', version: l.version })}>{t('hosting.listing.publish')}</Button>
@@ -238,6 +241,8 @@ type AddonRow =
   | { kind: 'equipment'; resource_id: string; name_ar: string; rental_price_minor: number | null; rental_unit: 'booking' | 'hour' };
 type Form = {
   resource_id: string; code: string; title_ar: string; space_type: string; price_model: string; price_minor: number | null; period_min: number | null;
+  /** Task M2: whole day / week / month prices (null = not offered). */
+  day_price_minor: number | null; week_price_minor: number | null; month_price_minor: number | null;
   min_duration_min: number; max_duration_min: number; setup_buffer_min: number; cleanup_buffer_min: number; booking_mode: string; addons_discount_pct: number;
   free_until_hours: number; fee_pct: number; grace_min: number; late_amount: number | null; access_instructions_ar: string; own_materials_policy_ar: string; specialties: string; windows: Win[];
   addons: AddonRow[];
@@ -245,7 +250,7 @@ type Form = {
 };
 
 const EMPTY_FORM: Form = {
-  resource_id: '', code: '', title_ar: '', space_type: 'chair', price_model: 'fixed_hour', price_minor: null, period_min: null, min_duration_min: 60, max_duration_min: 480,
+  resource_id: '', code: '', title_ar: '', space_type: 'chair', price_model: 'fixed_hour', price_minor: null, period_min: null, day_price_minor: null, week_price_minor: null, month_price_minor: null, min_duration_min: 60, max_duration_min: 480,
   setup_buffer_min: 0, cleanup_buffer_min: 0, booking_mode: 'approval', addons_discount_pct: 0, free_until_hours: 24, fee_pct: 50, grace_min: 10, late_amount: 0,
   access_instructions_ar: '', own_materials_policy_ar: '', specialties: '', windows: [{ weekday: 0, start_time: '10:00', end_time: '18:00' }], addons: [],
 };
@@ -253,6 +258,7 @@ const EMPTY_FORM: Form = {
 function fromListing(d: any): Form {
   return {
     resource_id: d.resource_id, code: d.code, title_ar: d.title_ar ?? '', space_type: d.space_type, price_model: d.price_model, price_minor: d.price_minor, period_min: d.period_min,
+    day_price_minor: d.day_price_minor ?? null, week_price_minor: d.week_price_minor ?? null, month_price_minor: d.month_price_minor ?? null,
     min_duration_min: d.min_duration_min, max_duration_min: d.max_duration_min, setup_buffer_min: d.setup_buffer_min, cleanup_buffer_min: d.cleanup_buffer_min,
     booking_mode: d.booking_mode, addons_discount_pct: d.addons_discount_bp / 100, free_until_hours: d.cancellation_terms.free_until_hours,
     fee_pct: d.cancellation_terms.fee_bp / 100, grace_min: d.late_terms.grace_min, late_amount: d.late_terms.amount_minor,
@@ -282,7 +288,8 @@ function ListingDrawer({ id, options, onClose, onSaved }: { id: string | null; o
     const v = form!;
     const body = {
       branch_id: chair?.branch_id, resource_id: v.resource_id, code: v.code.trim(), title_ar: v.title_ar || null, space_type: v.space_type, price_model: v.price_model,
-      price_minor: v.price_minor ?? 0, period_min: v.price_model === 'fixed_period' ? v.period_min : null, min_duration_min: v.min_duration_min, max_duration_min: v.max_duration_min,
+      price_minor: v.price_minor ?? 0, period_min: v.price_model === 'fixed_period' ? v.period_min : null,
+      day_price_minor: v.day_price_minor || null, week_price_minor: v.week_price_minor || null, month_price_minor: v.month_price_minor || null, min_duration_min: v.min_duration_min, max_duration_min: v.max_duration_min,
       setup_buffer_min: v.setup_buffer_min, cleanup_buffer_min: v.cleanup_buffer_min, booking_mode: v.booking_mode, addons_discount_bp: Math.round(v.addons_discount_pct * 100),
       cancellation_terms: { free_until_hours: v.free_until_hours, fee_bp: Math.round(v.fee_pct * 100) }, late_terms: { grace_min: v.grace_min, mode: 'per_15min', amount_minor: v.late_amount ?? 0 },
       access_instructions_ar: v.access_instructions_ar || null, own_materials_policy_ar: v.own_materials_policy_ar || null,
@@ -325,6 +332,15 @@ function ListingDrawer({ id, options, onClose, onSaved }: { id: string | null; o
             <Field label={t('hosting.listing.grace')}>{(p) => <Input {...p} type="number" min={0} value={form.grace_min} onChange={(e) => set({ grace_min: num(e.target.value) })} />}</Field>
             <Field label={t('hosting.listing.late_amount')}>{(p) => <MoneyInput {...p} value={form.late_amount} onChange={(v) => set({ late_amount: v })} />}</Field>
           </div>
+          <fieldset className="rounded-xl border border-line p-3">
+            <legend className="px-1 text-sm font-medium">{t('hosting.listing.long_prices')}</legend>
+            <p className="mb-2 text-xs text-ink-muted">{t('hosting.listing.long_prices_hint')}</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label={t('hosting.listing.day_price')}>{(p) => <MoneyInput {...p} value={form.day_price_minor} onChange={(v) => set({ day_price_minor: v })} />}</Field>
+              <Field label={t('hosting.listing.week_price')}>{(p) => <MoneyInput {...p} value={form.week_price_minor} onChange={(v) => set({ week_price_minor: v })} />}</Field>
+              <Field label={t('hosting.listing.month_price')}>{(p) => <MoneyInput {...p} value={form.month_price_minor} onChange={(v) => set({ month_price_minor: v })} />}</Field>
+            </div>
+          </fieldset>
           <Field label={t('hosting.listing.specialties')}>{(p) => <Input {...p} value={form.specialties} onChange={(e) => set({ specialties: e.target.value })} />}</Field>
           <Field label={t('hosting.listing.access')}>{(p) => <Textarea {...p} value={form.access_instructions_ar} maxLength={2000} onChange={(e) => set({ access_instructions_ar: e.target.value })} />}</Field>
           <Field label={t('hosting.listing.own_materials')}>{(p) => <Textarea {...p} value={form.own_materials_policy_ar} maxLength={1000} onChange={(e) => set({ own_materials_policy_ar: e.target.value })} />}</Field>
@@ -426,7 +442,7 @@ function ChairLinks() {
   const toast = useToast();
   const msg = useErrorMessage();
   const q = useApiQuery<Array<{ id: string; name: string; staff: Array<{ staff_id: string }> }>>(['hosting-links', access.slug], access.api('/hosting/links'));
-  const staff = useApiQuery<Array<{ id: string; display_name: string }>>(['staff', access.slug], access.api('/staff'));
+  const staff = useApiQuery<Array<{ id: string; display_name: string; staff_kind?: string }>>(['staff', access.slug], access.api('/staff'));
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const save = useApiMutation<string, unknown>((rid) => api(access.api('/hosting/links'), { method: 'PUT', body: { resource_id: rid, staff_ids: draft[rid] ?? [] } }), {
     onSuccess: async () => { await q.refetch(); toast({ tone: 'ok', text: t('hosting.saved') }); },
@@ -442,7 +458,7 @@ function ChairLinks() {
         const sel = draft[r.id] ?? r.staff.map((s) => s.staff_id);
         return (
           <Card key={r.id} title={r.name}>
-            <div className="flex flex-wrap gap-3">{(staff.data ?? []).map((s) => (
+            <div className="flex flex-wrap gap-3">{(staff.data ?? []).filter((s) => s.staff_kind !== 'employee').map((s) => (
               <Checkbox key={s.id} label={s.display_name} checked={sel.includes(s.id)} disabled={!access.can('hosting.manage')}
                 onChange={(v) => setDraft({ ...draft, [r.id]: v ? [...sel, s.id] : sel.filter((x) => x !== s.id) })} />))}</div>
             {access.can('hosting.manage') ? <Button className="mt-2" size="sm" onClick={() => save.mutate(r.id)}>{t('hosting.save_links')}</Button> : null}

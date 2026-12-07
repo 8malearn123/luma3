@@ -9,10 +9,11 @@ import { OverviewTab } from './OverviewTab';
 import { ExpensesTab } from './ExpensesTab';
 import { DocumentsTab, RefundsTab } from './DocumentsTab';
 import { ExportsTab } from './ExportsTab';
+import { PolicyTab } from './PolicyTab';
 import { MarketplaceFeesTab } from './MarketplaceFeesTab';
 import { ZatcaNotice } from '../business/ZatcaNotice';
 
-const TABS = ['overview', 'expenses', 'documents', 'refunds', 'exports', 'marketplace'] as const;
+const TABS = ['overview', 'policy', 'expenses', 'documents', 'refunds', 'exports', 'marketplace'] as const;
 type Tab = (typeof TABS)[number];
 
 export function FinancePage({ demo }: { demo: boolean }) {
@@ -21,7 +22,8 @@ export function FinancePage({ demo }: { demo: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
-  const visible = TABS.filter((k) => (k !== 'refunds' || access.can('refunds.request', 'refunds.approve', 'finance.view')) && (k !== 'marketplace' || access.can('finance.view')));
+  const visible = TABS.filter((k) => (k !== 'refunds' || access.can('refunds.request', 'refunds.approve', 'finance.view')) && (k !== 'marketplace' || access.can('finance.view'))
+    && (k !== 'policy' || (access.can('finance.view') && access.hasFeature('feature.finance_reports'))));
   const raw = sp.get('tab') as Tab | null;
   const tab: Tab = raw && visible.includes(raw) ? raw : 'overview';
   const setTab = (v: Tab) => {
@@ -29,7 +31,7 @@ export function FinancePage({ demo }: { demo: boolean }) {
     if (v === 'overview') u.delete('tab'); else u.set('tab', v);
     router.replace(`${pathname}${u.toString() ? `?${u}` : ''}`, { scroll: false });
   };
-  const label = (k: Tab) => (k === 'overview' ? t('finance.tabs.report') : t(`finance.tabs.${k}`));
+  const label = (k: Tab) => (k === 'overview' ? t('finance.tabs.report') : k === 'policy' ? t('fpolicy.tab') : t(`finance.tabs.${k}`));
   return (
     <StepUpProvider>
       <div>
@@ -37,6 +39,7 @@ export function FinancePage({ demo }: { demo: boolean }) {
         <ZatcaNotice className="mb-4" />
         <Tabs value={tab} onChange={setTab} items={visible.map((k) => ({ value: k, label: label(k) }))} />
         {tab === 'overview' ? <OverviewTab /> : null}
+        {tab === 'policy' ? <PolicyTab /> : null}
         {tab === 'expenses' ? <ExpensesTab /> : null}
         {tab === 'documents' ? <DocumentsTab /> : null}
         {tab === 'refunds' ? <RefundsTab /> : null}

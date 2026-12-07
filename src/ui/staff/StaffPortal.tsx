@@ -63,6 +63,7 @@ export function StaffPortal() {
       <PageHeader title={t('nav.me')} subtitle={t('time.tz_note', { tz: tzLabel(access.timezone, locale) })} />
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          {access.can('schedule.view_own', 'schedule.manage') ? <MyRosterCard date={sp.get('roster')} /> : null}
           <MyBookings staffId={access.staffProfileId} onOpen={setOpen} />
           <MySchedule staffId={access.staffProfileId} />
         </div>
@@ -78,6 +79,31 @@ export function StaffPortal() {
       </div>
       {open ? <BookingDrawer key={open} bookingId={open} onClose={() => setOpen(null)} /> : null}
     </div>
+  );
+}
+
+/** Task M4: the caller's tasks in the published daily work grid (today, or the date a notification links to). */
+function MyRosterCard({ date: param }: { date: string | null }) {
+  const { t, pick } = useI18n();
+  const access = useAccess();
+  const date = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : DateTime.now().setZone(access.timezone).toISODate()!;
+  const q = useApiQuery<{ date: string; items: Array<{ start_time: string; end_time: string; name_ar: string | null; name_en: string | null; shift_label: string | null; branch_name: string; note: string | null }> }>(
+    ['portal', access.slug, 'roster', date], access.api(`/rosters/mine?date=${date}`));
+  return (
+    <Card title={<span className="inline-flex items-center gap-1">{t('roster.mine_title')} · <span dir="ltr">{date}</span></span>}>
+      {q.isLoading ? <LoadingState rows={2} /> : q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !q.data?.items.length ? (
+        <p className="text-sm text-ink-muted">{t('roster.mine_empty')}</p>
+      ) : (
+        <ul className="flex flex-col gap-2" data-testid="my-roster">
+          {q.data.items.map((x, i) => (
+            <li key={i} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-sm">
+              <span className="font-medium">{x.name_ar || x.name_en ? pick(x.name_ar, x.name_en) : t('roster.cell_assigned')}</span>
+              <span className="text-xs text-ink-muted">{x.shift_label ? `${x.shift_label} · ` : ''}<span dir="ltr">{x.start_time}–{x.end_time}</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

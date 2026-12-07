@@ -103,3 +103,28 @@ export async function requestFits(trx: Tx, l: ListingForAvailability, start: Dat
   }
   return { ok: true as const, occ, tz };
 }
+
+/**
+ * Task M2 — a whole day / week / month: every offered window (listing windows
+ * ∩ branch hours) of each local date in the period must be entirely free; the
+ * booking then reserves exactly those windows (nights and closed days stay
+ * free). Extra resources (included / rented equipment) must be free in every window.
+ */
+export async function longPeriodFits(trx: Tx, l: ListingForAvailability, days: string[], extraResourceIds: string[], now = new Date()) {
+  const tz = await branchTimezone(trx, l.tenant_id, l.branch_id);
+  const windows: Range[] = [];
+  for (const d of days) {
+    const r = await freeWindows(trx, l, d, { now });
+    for (const o of r.offered) {
+      if (!fits(r.free, o)) return { ok: false as const, reason: 'slot_unavailable', date: d };
+      windows.push(o);
+    }
+  }
+  if (!windows.length) return { ok: false as const, reason: 'no_open_hours', date: days[0] };
+  if (windows[0]!.start <= now.getTime()) return { ok: false as const, reason: 'in_past', date: days[0] };
+  if (extraResourceIds.length) {
+    const busy = await busyBlocks(trx, l, new Date(windows[0]!.start), new Date(windows[windows.length - 1]!.end), { now, resourceIds: extraResourceIds });
+    if (busy.some((b) => b.kind === 'equipment' && windows.some((w) => b.start < w.end && b.end > w.start))) return { ok: false as const, reason: 'equipment_unavailable', date: days[0] };
+  }
+  return { ok: true as const, windows, tz };
+}

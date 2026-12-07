@@ -96,12 +96,18 @@ async function main() {
   await withSystem('seed platform role', (trx) => trx.insertInto('platform_roles').values({ user_id: platformOwner, role: 'platform_owner' }).onConflict((oc) => oc.doNothing()).execute());
   const policyReviewer = await demoUser('reviewer@luma.demo', 'مراجِعة السياسات', { phone: '+966500000011' });
   await withSystem('seed platform role', (trx) => trx.insertInto('platform_roles').values({ user_id: policyReviewer, role: 'policy_reviewer' }).onConflict((oc) => oc.doNothing()).execute());
+  // Every platform role has a ready demo account (the platform owner can sign in as any demo account).
+  const supportAdmin = await demoUser('support@luma.demo', 'مسؤولة الدعم', { phone: '+966500000012' });
+  await withSystem('seed platform role', (trx) => trx.insertInto('platform_roles').values({ user_id: supportAdmin, role: 'support_admin' }).onConflict((oc) => oc.doNothing()).execute());
+  const techAdmin = await demoUser('tech@luma.demo', 'المسؤولة التقنية', { phone: '+966500000013' });
+  await withSystem('seed platform role', (trx) => trx.insertInto('platform_roles').values({ user_id: techAdmin, role: 'technical_admin' }).onConflict((oc) => oc.doNothing()).execute());
 
   const ownerId = await demoUser('owner@noura.demo', 'نورة (مالكة الصالون)');
   const managerId = await demoUser('manager@noura.demo', 'ريم (مديرة)');
   const receptionId = await demoUser('reception@noura.demo', 'جود (استقبال)');
   const specialistId = await demoUser('sara@noura.demo', 'سارة (أخصائية شعر)');
   const financeId = await demoUser('finance@noura.demo', 'منى (مالية)');
+  const warehouseId = await demoUser('warehouse@noura.demo', 'أمل (أمينة المستودع)');
   const expertId = await demoUser('lamar@lamar.demo', 'لمار (خبيرة مكياج)');
   const customerA = await demoUser('customer@demo.test', 'عميلة عادية — هيا', { phone: '+966500000001' });
   const customerFull = await demoUser('restricted@demo.test', 'عميلة بقرار تجريبي — دانة', { phone: '+966500000002' });
@@ -130,7 +136,7 @@ async function main() {
   const nails = await cat('nails', 'الأظافر', 'Nails');
   const makeup = await cat('makeup', 'المكياج', 'Makeup');
 
-  const staff = async (name: string, en: string, title: string) => (await createStaff(access, actor, { display_name: name, display_name_en: en, title_ar: title, is_public: true })).id;
+  const staff = async (name: string, en: string, title: string) => (await createStaff(access, actor, { display_name: name, display_name_en: en, title_ar: title, is_public: true, staff_kind: 'specialist' })).id;
   const sara = await staff('سارة', 'Sara', 'أخصائية شعر');
   const huda = await staff('هدى', 'Huda', 'أخصائية أظافر');
   const maha = await staff('مها', 'Maha', 'خبيرة مكياج');
@@ -138,6 +144,14 @@ async function main() {
   await setWeeklyHours(access, actor, sara, { branch_id: noura.branchId, ranges: week([0, 1, 2, 3, 4, 6], '10:00', '18:00'), breaks: week([0, 1, 2, 3, 4, 6], '14:00', '14:30').map((b) => ({ ...b })) });
   await setWeeklyHours(access, actor, huda, { branch_id: noura.branchId, ranges: week([0, 1, 2, 3, 4], '12:00', '21:00'), breaks: [] });
   await setWeeklyHours(access, actor, maha, { branch_id: noura.branchId, ranges: week([3, 4, 6], '14:00', '22:00'), breaks: [] });
+  // Task M3: employees who are not beauty specialists (never bookable, not on the storefront).
+  const employee = async (name: string, en: string, title: string, department: 'reception' | 'cleaning' | 'it', phone: string) =>
+    (await createStaff(access, actor, { display_name: name, display_name_en: en, title_ar: title, is_public: false, staff_kind: 'employee', department, job_phone: phone, employment_type: 'full_time', hire_date: '2026-01-15' })).id;
+  const reem = await employee('ريم', 'Reem', 'موظفة استقبال', 'reception', '+966500000101');
+  const latifa = await employee('لطيفة', 'Latifa', 'عاملة نظافة', 'cleaning', '+966500000102');
+  await employee('منيرة', 'Munira', 'دعم تقني', 'it', '+966500000103');
+  await setWeeklyHours(access, actor, reem, { branch_id: noura.branchId, ranges: week([0, 1, 2, 3, 4, 6], '10:00', '22:00'), breaks: [] });
+  await setWeeklyHours(access, actor, latifa, { branch_id: noura.branchId, ranges: week([0, 1, 2, 3, 4, 6], '09:00', '17:00'), breaks: [] });
 
   const svc = async (b: Parameters<typeof createService>[2]) => (await createService(access, actor, b)).id;
   const cut = await svc({ name_ar: 'قص وتصفيف', name_en: 'Cut & style', category_id: hair, price_minor: 15000, duration_min: 60, buffer_after_min: 10, cost_minor: 2000, staff: [{ staff_id: sara }], price_display: 'fixed', is_active: true, is_visible: true, bookable_internally_when_hidden: true, booking_mode: 'individual', requires_manual_approval: false, buffer_before_min: 0 });
@@ -172,6 +186,7 @@ async function main() {
       { tenant_id: noura.tenantId, user_id: receptionId, role: 'receptionist', created_by: ownerId },
       { tenant_id: noura.tenantId, user_id: specialistId, role: 'specialist', staff_profile_id: sara, created_by: ownerId },
       { tenant_id: noura.tenantId, user_id: financeId, role: 'finance', created_by: ownerId },
+      { tenant_id: noura.tenantId, user_id: warehouseId, role: 'warehouse', created_by: ownerId },
     ]).execute();
   });
 
@@ -286,12 +301,17 @@ async function main() {
   const chair1 = await createResource(access, actor, { branch_id: noura.branchId, resource_type_id: chairType.id, name: 'كرسي 1' });
   await createResource(access, actor, { branch_id: noura.branchId, resource_type_id: chairType.id, name: 'كرسي 2' });
   const steamer = await createResource(access, actor, { branch_id: noura.branchId, resource_type_id: deviceType.id, name: 'جهاز بخار للبشرة' });
+  // Seat consumables (M5): two hair dryers that can be assigned to a chair for a time window.
+  const dryerType = await createResourceType(access, actor, { name_ar: 'سشوار', name_en: 'Hair dryer', role: 'device' });
+  for (const n of [1, 2]) await createResource(access, actor, { branch_id: noura.branchId, resource_type_id: dryerType.id, name: `سشوار ${n}` });
   await setLinks(access, actor, { resource_id: chair1.id, staff_ids: [huda] });
   const station = await createLocation(access, actor, { kind: 'station', name: 'محطة كرسي 1', code: 'ST-1', resource_ids: [chair1.id] });
   const shampoo = await withTenant(noura.tenantId, (trx) => trx.selectFrom('product_variants').select('id').where('sku', '=', 'SH-250').executeTakeFirstOrThrow());
   const listing = await createListing(access, actor, {
     branch_id: noura.branchId, resource_id: chair1.id, code: 'K-1', title_ar: 'كرسي تجميل بإضاءة', title_en: 'Beauty chair with lighting', space_type: 'chair',
     description_ar: 'كرسي قريب من النافذة بإضاءة طبيعية ومرآة كبيرة (بيانات تجريبية).', price_model: 'fixed_hour', price_minor: 5000,
+    // Task M2: a whole day / week / month at separate prices (test values).
+    day_price_minor: 35000, week_price_minor: 180000, month_price_minor: 600000,
     min_duration_min: 60, max_duration_min: 480, setup_buffer_min: 0, cleanup_buffer_min: 15, booking_mode: 'instant', addons_discount_bp: 1000,
     cancellation_terms: { free_until_hours: 24, fee_bp: 5000 }, late_terms: { grace_min: 10, mode: 'per_15min', amount_minor: 1000 },
     access_instructions_ar: 'استقبال الفرع، الدور الأرضي. أبرزي رمز QR عند الوصول. (تعليمات تجريبية)', own_materials_policy_ar: 'يسمح بإحضار موادكِ الخاصة.',

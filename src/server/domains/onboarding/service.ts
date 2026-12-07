@@ -169,7 +169,7 @@ export async function readiness(access: TenantAccess): Promise<{ ready: boolean;
                     where ss.service_id = s.id and sp.is_active and sp.archived_at is null)`.execute(trx);
     const staffWithHours = await sql<{ n: number }>`
       select count(distinct w.staff_id)::int as n from working_hours w join staff_profiles sp on sp.id = w.staff_id
-      where w.tenant_id = ${access.tenantId} and sp.is_active and sp.archived_at is null`.execute(trx);
+      where w.tenant_id = ${access.tenantId} and sp.is_active and sp.archived_at is null and sp.staff_kind <> 'employee'`.execute(trx);
     const settings = await trx.selectFrom('tenant_settings').select(['contact_phone', 'contact_email', 'contact_whatsapp', 'booking_policy_confirmed_at'])
       .where('tenant_id', '=', access.tenantId).executeTakeFirstOrThrow();
     // A usable way to get paid: an active, integrated provider or pay-on-site (PAYMENT_FLOW §1).
@@ -223,7 +223,7 @@ export async function hoursCheck(trx: Tx, tenantId: string) {
   const open = await trx.selectFrom('branch_hours').select(['branch_id', 'weekday']).where('tenant_id', '=', tenantId).execute();
   const staffed = await sql<{ branch_id: string; weekday: number }>`
     select distinct w.branch_id, w.weekday::int as weekday from working_hours w join staff_profiles sp on sp.id = w.staff_id
-    where w.tenant_id = ${tenantId} and sp.is_active and sp.archived_at is null
+    where w.tenant_id = ${tenantId} and sp.is_active and sp.archived_at is null and sp.staff_kind <> 'employee'
       and (w.effective_to is null or w.effective_to >= current_date)`.execute(trx);
   const out: Array<{ branch_id: string; branch_name: string; closed_but_staffed: number[] }> = [];
   for (const b of branches) {

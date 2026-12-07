@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   Activity, BarChart3, Bot, Building2, ChartLine, CreditCard, HandCoins, KeyRound, Layers, LayoutDashboard, LayoutTemplate, LifeBuoy, Menu, Plug, Receipt, ScrollText, Settings, Share2, ShieldAlert, Sparkles, Store, Users, X,
-  type LucideIcon,
+  type LucideIcon, UserRoundCheck,
 } from 'lucide-react';
 import { useI18n } from '@/i18n/client';
 import { LumaLogo, LumaMark } from '../components/brand';
@@ -32,6 +32,7 @@ export const PLATFORM_NAV: PlatformNavItem[] = [
   { key: 'settlements', href: '/platform/settlements', icon: HandCoins, cap: 'platform.settlements.manage' },
   { key: 'referrals', href: '/platform/referrals', icon: Share2, cap: 'platform.referrals.manage' },
   { key: 'users', href: '/platform/users', icon: Users, cap: 'platform.users.manage' },
+  { key: 'demo_accounts', href: '/platform/demo-accounts', icon: UserRoundCheck, cap: 'platform.users.manage' },
   { key: 'support', href: '/platform/support', icon: LifeBuoy, cap: 'platform.support.access' },
   { key: 'policies', href: '/platform/policies', icon: ShieldAlert, cap: 'platform.policy.review' },
   { key: 'templates', href: '/platform/templates', icon: LayoutTemplate, cap: 'platform.templates.manage' },

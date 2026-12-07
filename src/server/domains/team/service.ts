@@ -2,23 +2,25 @@ import { sql } from 'kysely';
 import type { z } from 'zod';
 import { db, withTenant, type Tx } from '../../db/client';
 import { env } from '../../env';
-import { Errors } from '../../http/errors';
+import { AppError, Errors } from '../../http/errors';
 import { audit, type AuditActor } from '../../infra/audit';
 import { sendTransactional } from '../../infra/messaging';
 import { notifyCapability } from '../../infra/notify';
 import { canAssignRole, capabilitiesBeyondActor, invalidGrants, type TenantRole } from '../../auth/capabilities';
 import { hashToken, maskDestination, newToken } from '../../auth/crypto';
 import type { SessionUser } from '../../auth/service';
-import { requireWithinLimit, type TenantAccess } from '../../tenancy/access';
+import { hasCapability, requireWithinLimit, type TenantAccess } from '../../tenancy/access';
 import { assertTenantAssets } from '../assets/service';
 import { parseIdentifier } from '@/shared/phone';
 import type { inviteInput, membershipPatch, ownProfilePatch, staffInput, staffPatch } from '@/shared/schemas/team';
 
 // ── Staff profiles (separate from login identity) ───────────────────────────
-export async function listStaff(access: TenantAccess, opts: { includeArchived?: boolean; branchIds?: string[] | null } = {}) {
+export async function listStaff(access: TenantAccess, opts: { includeArchived?: boolean; branchIds?: string[] | null; kind?: 'providers' | 'employees' | null } = {}) {
   return withTenant(access.tenantId, async (trx) => {
     let q = trx.selectFrom('staff_profiles').selectAll();
     if (!opts.includeArchived) q = q.where('archived_at', 'is', null);
+    if (opts.kind === 'employees') q = q.where('staff_kind', '=', 'employee');
+    else if (opts.kind === 'providers') q = q.where('staff_kind', '<>', 'employee');
     if (opts.branchIds) {
       // Branch switcher: staff assigned to any selected branch.
       const ids = opts.branchIds;
@@ -32,8 +34,11 @@ export async function listStaff(access: TenantAccess, opts: { includeArchived?: 
       trx.selectFrom('service_staff').select(['staff_id', 'service_id']).where('staff_id', 'in', ids).execute(),
       trx.selectFrom('tenant_memberships').select(['staff_profile_id', 'role', 'status', 'user_id']).where('staff_profile_id', 'in', ids).where('status', '=', 'active').execute(),
     ]);
+    // Work contact details and employment terms are for those who manage staff only.
+    const seesJob = hasCapability(access, ['staff.edit', 'staff_file.manage', 'team.manage']);
     return staff.map((s) => ({
       ...s,
+      ...(seesJob ? {} : { job_phone: null, job_email: null, hire_date: null, employment_type: null }),
       branch_ids: branches.filter((b) => b.staff_id === s.id).map((b) => b.branch_id),
       service_ids: services.filter((x) => x.staff_id === s.id).map((x) => x.service_id),
       has_login: members.some((m) => m.staff_profile_id === s.id),
@@ -55,12 +60,29 @@ async function setStaffLinks(trx: Tx, tenantId: string, staffId: string, input: 
   }
 }
 
+/**
+ * Task M3 rules for the staff kind, applied before writing (the database has the
+ * same rules as constraints + triggers, so this only gives clear errors):
+ *  - an employee always has a department, is never public and performs no services;
+ *  - a specialist / assistant has no department;
+ *  - someone with upcoming appointments cannot become an employee.
+ */
+function kindFields(kind: string, input: { department?: string | null; is_public?: boolean; service_ids?: string[] }) {
+  if (kind === 'employee') {
+    if (!input.department) throw Errors.invalid('department_required', 'Choose the employee\'s department');
+    if (input.service_ids?.length) throw Errors.invalid('employee_no_services', 'Employees do not perform services');
+    return { department: input.department, is_public: false };
+  }
+  return { department: null };
+}
+
 export async function createStaff(access: TenantAccess, actor: AuditActor, input: z.infer<typeof staffInput>) {
   return withTenant(access.tenantId, async (trx) => {
     const count = await trx.selectFrom('staff_profiles').select(sql<number>`count(*)::int`.as('n')).where('archived_at', 'is', null).where('is_active', '=', true).executeTakeFirstOrThrow();
     requireWithinLimit(access, 'limit.staff', count.n);
     if (input.photo_asset_id) await assertTenantAssets(trx, access.tenantId, [input.photo_asset_id]);
-    const { branch_ids, service_ids, ...fields } = input;
+    const { branch_ids, service_ids, ...rest } = input;
+    const fields = { ...rest, ...kindFields(input.staff_kind ?? 'specialist', input) };
     const max = await trx.selectFrom('staff_profiles').select(sql<number>`coalesce(max(sort), -1)::int`.as('m')).executeTakeFirstOrThrow();
     const s = await trx.insertInto('staff_profiles').values({ tenant_id: access.tenantId, ...fields, sort: max.m + 1 }).returning('id').executeTakeFirstOrThrow();
     let branches = branch_ids;
@@ -69,7 +91,7 @@ export async function createStaff(access: TenantAccess, actor: AuditActor, input
       branches = primary ? [primary.id] : [];
     }
     await setStaffLinks(trx, access.tenantId, s.id, { branch_ids: branches, service_ids });
-    await audit(trx, actor, 'staff.created', { tenantId: access.tenantId, targetType: 'staff', targetId: s.id });
+    await audit(trx, actor, 'staff.created', { tenantId: access.tenantId, targetType: 'staff', targetId: s.id, data: { staff_kind: fields.staff_kind ?? 'specialist' } });
     return s;
   });
 }
@@ -83,13 +105,28 @@ export async function updateStaff(access: TenantAccess, actor: AuditActor, staff
     const cur = await trx.selectFrom('staff_profiles').selectAll().where('id', '=', staffId).forUpdate().executeTakeFirst();
     if (!cur) throw Errors.notFound('staff');
     if (patch.photo_asset_id) await assertTenantAssets(trx, access.tenantId, [patch.photo_asset_id]);
-    const { branch_ids, service_ids, ...fields } = patch;
+    const { branch_ids, service_ids, ...rest } = patch;
+    const fields: typeof rest = { ...rest };
+    const kind = patch.staff_kind ?? cur.staff_kind;
+    let links = { branch_ids, service_ids };
+    if (patch.staff_kind !== undefined || patch.department !== undefined || (kind === 'employee' && (patch.is_public || service_ids?.length))) {
+      const department = patch.department !== undefined ? patch.department : cur.department;
+      if (kind === 'employee' && patch.is_public) throw Errors.invalid('employee_not_public', 'Employees are not shown to customers');
+      Object.assign(fields, kindFields(kind, { department, service_ids }));
+      if (kind === 'employee' && cur.staff_kind !== 'employee') {
+        // Becoming an employee: refuse while customers are booked with them; then drop their services.
+        const upcoming = await futureBookingsFor(trx, staffId);
+        if (upcoming.length) throw new AppError(409, 'staff_has_upcoming_bookings', 'Reassign this person\'s upcoming appointments first', { booking_ids: upcoming });
+        links = { branch_ids, service_ids: [] };
+      }
+    }
     if (fields.is_active === true && !cur.is_active) {
       const count = await trx.selectFrom('staff_profiles').select(sql<number>`count(*)::int`.as('n')).where('archived_at', 'is', null).where('is_active', '=', true).executeTakeFirstOrThrow();
       requireWithinLimit(access, 'limit.staff', count.n);
     }
+    if (links.service_ids && !links.service_ids.length && kind === 'employee') await setStaffLinks(trx, access.tenantId, staffId, { service_ids: [] });
     if (Object.keys(fields).length) await trx.updateTable('staff_profiles').set(fields).where('id', '=', staffId).execute();
-    await setStaffLinks(trx, access.tenantId, staffId, { branch_ids, service_ids });
+    await setStaffLinks(trx, access.tenantId, staffId, links);
     let affected: string[] = [];
     if (fields.is_active === false && cur.is_active) {
       affected = await futureBookingsFor(trx, staffId);

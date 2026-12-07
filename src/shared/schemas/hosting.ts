@@ -65,6 +65,36 @@ export const lateTerms = z.object({
 }).strict();
 export type LateTerms = z.infer<typeof lateTerms>;
 
+// ── Long bookings (task M2: a whole day, week or month) ─────────────────────
+export const LONG_PERIODS = ['day', 'week', 'month'] as const;
+export type LongPeriod = (typeof LONG_PERIODS)[number];
+export type LongPrices = Record<LongPeriod, number | null>;
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * Local dates covered by a long booking starting on `startDate` (YYYY-MM-DD):
+ * a day = that date; a week = 7 consecutive days; a month = up to the same
+ * date next month, exclusive (31 Jan → 28/29 Feb exclusive when the month is shorter).
+ */
+export function periodDays(unit: LongPeriod, startDate: string): string[] {
+  const start = new Date(`${startDate}T00:00:00Z`);
+  let end: Date;
+  if (unit === 'day') end = new Date(start.getTime() + 86_400_000);
+  else if (unit === 'week') end = new Date(start.getTime() + 7 * 86_400_000);
+  else {
+    const y = start.getUTCFullYear(), m = start.getUTCMonth() + 1, d = start.getUTCDate();
+    const lastOfNext = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    end = new Date(Date.UTC(y, m, Math.min(d, lastOfNext)));
+  }
+  const days: string[] = [];
+  for (let t = start.getTime(); t < end.getTime(); t += 86_400_000) days.push(isoDay(new Date(t)));
+  return days;
+}
+
+/** Prices the host offers per period; a period is offered only when its price is set. */
+export const offeredPeriods = (p: LongPrices) => LONG_PERIODS.filter((u) => p[u] != null && p[u]! > 0);
+
 // ── Listing inputs ──────────────────────────────────────────────────────────
 export const PRICE_MODELS = ['fixed_hour', 'fixed_period', 'fixed_day'] as const;
 /** D2: stored for later, rejected while disabled. */
@@ -89,6 +119,10 @@ export const listingInput = z.object({
   cleanup_buffer_min: z.number().int().min(0).max(120).optional(),
   price_model: z.enum([...PRICE_MODELS, ...DISABLED_PRICE_MODELS]).optional(),
   price_minor: z.number().int().min(0).max(100_000_000),
+  /** Task M2: separate price for a whole day / week / month (null = not offered). */
+  day_price_minor: z.number().int().min(1).max(100_000_000).nullable().optional(),
+  week_price_minor: z.number().int().min(1).max(100_000_000).nullable().optional(),
+  month_price_minor: z.number().int().min(1).max(100_000_000).nullable().optional(),
   period_min: z.number().int().min(30).max(1440).nullable().optional(),
   percent_bp: z.number().int().min(0).max(10000).nullable().optional(),
   percent_basis: z.enum(['service_net', 'service_gross']).nullable().optional(),
@@ -121,6 +155,8 @@ export const searchInput = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   start_time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   duration_min: z.coerce.number().int().min(15).max(1440).default(120),
+  /** Task M2: look for a whole day / week / month starting on `date` instead of a duration. */
+  period: z.enum(LONG_PERIODS).optional(),
   space_type: z.enum(['chair', 'station', 'room', 'other']).optional(),
   specialty: z.string().trim().max(40).optional(),
   equipment: z.string().trim().max(80).optional(),
@@ -136,15 +172,26 @@ export type SearchInput = z.infer<typeof searchInput>;
 
 export const requestInput = z.object({
   listing_id: z.string().uuid(),
-  start: z.string().datetime({ offset: true }),
-  duration_min: z.number().int().min(15).max(1440),
+  /** By the hour: the start and the duration. */
+  start: z.string().datetime({ offset: true }).optional(),
+  duration_min: z.number().int().min(15).max(1440).optional(),
+  /** Task M2: a whole day / week / month starting on `start_date` (the host's local date). */
+  period: z.enum(LONG_PERIODS).optional(),
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   addons: z.array(z.object({ addon_id: z.string().uuid(), quantity: z.number().int().min(1).max(50) }).strict()).max(20).default([]),
   note: z.string().trim().max(500).optional(),
   /** Her own client appointments to place inside this space window (linked atomically). */
   link_booking_ids: z.array(z.string().uuid()).max(20).default([]),
   /** The terms version she reviewed; a changed listing must be reviewed again. */
   terms_version: z.number().int().min(1).optional(),
-}).strict();
+}).strict().superRefine((v, ctx) => {
+  const hourly = v.start != null || v.duration_min != null;
+  const long = v.period != null || v.start_date != null;
+  if (hourly === long) ctx.addIssue({ code: 'custom', message: 'Choose either a start and duration, or a period and a start date' });
+  else if (hourly && (v.start == null || v.duration_min == null)) ctx.addIssue({ code: 'custom', message: 'start and duration_min are both required' });
+  else if (long && (v.period == null || v.start_date == null)) ctx.addIssue({ code: 'custom', message: 'period and start_date are both required' });
+  if (long && v.link_booking_ids.length) ctx.addIssue({ code: 'custom', path: ['link_booking_ids'], message: 'Link appointments to a long booking after it is confirmed' });
+});
 export type RequestInput = z.infer<typeof requestInput>;
 
 export const reasonInput = z.object({ reason: z.string().trim().min(2).max(500) }).strict();
@@ -186,8 +233,9 @@ export function taxOf(base: number, tax: TaxRule) {
  * Full price before payment: base chair price, add-ons (products at store
  * price, equipment rental), the listing-wide add-on discount (D5b) and tax.
  */
-export function quote(terms: PriceTerms & { addons_discount_bp: number }, durationMin: number, addons: QuoteAddon[], tax: TaxRule) {
-  const rent = rentFor(terms, durationMin);
+export function quote(terms: PriceTerms & { addons_discount_bp: number }, durationMin: number, addons: QuoteAddon[], tax: TaxRule, opts: { rentMinor?: number } = {}) {
+  // A long booking's rent is the host's price for that period; durationMin is then the covered minutes.
+  const rent = opts.rentMinor != null ? { units: 1, amount: opts.rentMinor } : rentFor(terms, durationMin);
   const lines: QuoteLine[] = [{ kind: 'rent', description: 'rent', quantity: 1, unit_price_minor: rent.amount, amount_minor: rent.amount }];
   let addonsTotal = 0;
   for (const a of addons) {

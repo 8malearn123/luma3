@@ -31,7 +31,7 @@ export async function setLinks(access: TenantAccess, actor: AuditActor, input: {
     if (!r) throw Errors.notFound('resource');
     const ids = [...new Set(input.staff_ids)];
     if (ids.length) {
-      const ok = await trx.selectFrom('staff_profiles').select('id').where('id', 'in', ids).where('archived_at', 'is', null).execute();
+      const ok = await trx.selectFrom('staff_profiles').select('id').where('id', 'in', ids).where('archived_at', 'is', null).where('staff_kind', '<>', 'employee').execute();
       if (ok.length !== ids.length) throw Errors.notFound('staff');
     }
     await trx.deleteFrom('resource_staff_links').where('resource_id', '=', r.id).execute();
@@ -54,7 +54,7 @@ function columns(input: Partial<ListingInput>) {
   const plain = ['branch_id', 'resource_id', 'code', 'title_ar', 'title_en', 'space_type', 'description_ar', 'description_en', 'photo_asset_ids', 'specialties',
     'min_duration_min', 'max_duration_min', 'setup_buffer_min', 'cleanup_buffer_min', 'price_model', 'price_minor', 'period_min', 'percent_bp', 'percent_basis',
     'included_resource_ids', 'addons_discount_bp', 'own_materials_policy_ar', 'own_materials_policy_en', 'access_instructions_ar', 'access_instructions_en',
-    'usage_rules_ar', 'usage_rules_en', 'booking_mode'] as const;
+    'usage_rules_ar', 'usage_rules_en', 'booking_mode', 'day_price_minor', 'week_price_minor', 'month_price_minor'] as const;
   for (const k of plain) if (input[k] !== undefined) out[k] = input[k];
   if (input.cancellation_terms) out.cancellation_terms = JSON.stringify(input.cancellation_terms);
   if (input.late_terms) out.late_terms = JSON.stringify(input.late_terms);
@@ -184,7 +184,7 @@ export async function listListings(access: TenantAccess) {
   return withTenant(access.tenantId, async (trx) => {
     const rows = await trx.selectFrom('workspace_listings as l').innerJoin('resources as r', 'r.id', 'l.resource_id').innerJoin('branches as b', 'b.id', 'l.branch_id')
       .select(['l.id', 'l.code', 'l.title_ar', 'l.title_en', 'l.space_type', 'l.status', 'l.price_model', 'l.price_minor', 'l.period_min', 'l.booking_mode', 'l.version', 'l.terms_version',
-        'r.name as resource_name', 'b.name as branch_name'])
+        'l.day_price_minor', 'l.week_price_minor', 'l.month_price_minor', 'r.name as resource_name', 'b.name as branch_name'])
       .where('l.status', '<>', 'archived').orderBy('l.created_at').execute();
     return rows;
   });

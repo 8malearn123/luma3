@@ -17,6 +17,7 @@ import { useAccess } from '../shell/access-context';
 import { OffsetPager, parseNum, qs, useFmt } from './common';
 import { StockPanel } from './StockPanel';
 import { CountsTab } from './CountsTab';
+import { SeatsTab } from './SeatsTab';
 import { BalancesTab, ConsumptionTab, InvoicesTab, LocationsTab, ReceiptsTab, ReportsTab, SuppliersTab, TasksTab, TransfersTab } from './StockOps';
 
 type Item = {
@@ -41,6 +42,7 @@ export function InventoryPage() {
     ['invoices', feat('feature.purchasing') && can('purchasing.manage', 'purchasing.pay', 'finance.view')],
     ['suppliers', can('purchasing.view', 'purchasing.manage', 'inventory.manage')],
     ['consumption', true],
+    ['seats', true],
     ['counts', feat('feature.inventory_counts')],
     ['reports', true], ['tasks', true], ['recipes', true], ['capacity', true],
   ] as const).filter(([, ok]) => ok).map(([k]) => k);
@@ -62,7 +64,7 @@ export function InventoryPage() {
         : tab === 'recipes' ? <RecipesTab /> : tab === 'capacity' ? <CapacityTab />
         : tab === 'locations' ? <LocationsTab /> : tab === 'balances' ? <BalancesTab /> : tab === 'transfers' ? <TransfersTab />
         : tab === 'receipts' ? <ReceiptsTab /> : tab === 'invoices' ? <InvoicesTab /> : tab === 'suppliers' ? <SuppliersTab />
-        : tab === 'consumption' ? <ConsumptionTab /> : tab === 'reports' ? <ReportsTab /> : <TasksTab />}
+        : tab === 'consumption' ? <ConsumptionTab /> : tab === 'seats' ? <SeatsTab /> : tab === 'reports' ? <ReportsTab /> : <TasksTab />}
     </div>
   );
 }
