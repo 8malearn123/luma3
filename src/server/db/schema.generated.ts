@@ -588,6 +588,14 @@ export interface DailyMetrics {
   value: Numeric;
 }
 
+export interface DashboardLayouts {
+  created_at: Generated<Timestamp>;
+  layout: Json;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface DevMessageOutbox {
   body: string;
   channel: string;
@@ -4681,6 +4689,7 @@ export interface DB {
   customer_profiles: CustomerProfiles;
   customization_proposals: CustomizationProposals;
   daily_metrics: DailyMetrics;
+  dashboard_layouts: DashboardLayouts;
   dev_message_outbox: DevMessageOutbox;
   domain_mappings: DomainMappings;
   entitlement_reservations: EntitlementReservations;
