@@ -1,0 +1,16 @@
+{
+  "name": "LUMA — لوما",
+  "short_name": "LUMA",
+  "description": "LUMA — Your Beauty, Our Expertise. منصة الصالونات والخبيرات.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "dir": "auto",
+  "background_color": "#FFFFFF",
+  "theme_color": "#5B3764",
+  "icons": [
+    { "src": "/brand/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

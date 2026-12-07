@@ -588,6 +588,14 @@ export interface DailyMetrics {
   value: Numeric;
 }
 
+export interface DashboardLayouts {
+  created_at: Generated<Timestamp>;
+  layout: Json;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface DevMessageOutbox {
   body: string;
   channel: string;
@@ -689,6 +697,7 @@ export interface Expenses {
   description: string | null;
   id: Generated<string>;
   incurred_on: string;
+  policy_item_id: string | null;
   receipt_asset_id: string | null;
   recorded_by: string | null;
   tenant_id: string;
@@ -3604,6 +3613,20 @@ export interface FinancePolicies {
   updated_by: string | null;
 }
 
+export interface FinancePolicyItems {
+  archived_at: Timestamp | null;
+  auto_source: string | null;
+  category: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  name_ar: string | null;
+  name_en: string | null;
+  share_bp: number;
+  sort: Generated<number>;
+  tenant_id: string;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface SeatUsages {
   branch_id: string;
   cancel_reason: string | null;
@@ -4666,6 +4689,7 @@ export interface DB {
   customer_profiles: CustomerProfiles;
   customization_proposals: CustomizationProposals;
   daily_metrics: DailyMetrics;
+  dashboard_layouts: DashboardLayouts;
   dev_message_outbox: DevMessageOutbox;
   domain_mappings: DomainMappings;
   entitlement_reservations: EntitlementReservations;
@@ -4861,6 +4885,7 @@ export interface DB {
   shift_overrides: ShiftOverrides;
   day_rosters: DayRosters;
   finance_policies: FinancePolicies;
+  finance_policy_items: FinancePolicyItems;
   seat_usages: SeatUsages;
   roster_cells: RosterCells;
   roster_people: RosterPeople;

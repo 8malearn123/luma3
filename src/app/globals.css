@@ -52,6 +52,24 @@
   --font-serif: 'EB Garamond', 'Amiri', serif;
 }
 
+:root {
+  /* Chart series — plain variables, not @theme: charts read them from inline styles,
+     and Tailwind drops theme variables no utility uses.
+     Categorical, fixed order — validated with the dataviz palette checker:
+     adjacent CVD ΔE ≥ 11.8, normal ΔE ≥ 20.5; slots 2–5 sit below 3:1 on white, so every
+     chart ships a legend with values and a table view). --chart-rest is the neutral
+     "remainder / unassigned" slice. Dark steps below are validated on #221a26. */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
+  --chart-rest: #c9bfcc;
+}
+
 /*
  * Storefront tokens are declared `inline`: utilities reference the business's
  * `--sf-*` variables directly (e.g. `background-color: var(--sf-primary, …)`),
@@ -113,6 +131,15 @@
   --color-highlight: #4d3655;
   --color-line-strong: #75607d;
   --color-rating: #f2c46d;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
+  --chart-rest: #5a4c60;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .luma-app {
@@ -142,6 +169,15 @@
     --color-highlight: #4d3655;
     --color-line-strong: #75607d;
     --color-rating: #f2c46d;
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-3: #00a888;
+    --chart-4: #d28e05;
+    --chart-5: #e24d8b;
+    --chart-6: #0aac23;
+    --chart-7: #9887ef;
+    --chart-8: #eb6263;
+    --chart-rest: #5a4c60;
   }
 }
 /* No white flash around a dark dashboard: the page behind `.luma-app` (overscroll,

@@ -7,4 +7,4 @@ export function proxy(req: NextRequest) {
   return NextResponse.next({ request: { headers } });
 }
 
-export const config = { matcher: ['/((?!api|_next|brand|favicon).*)'] };
+export const config = { matcher: ['/((?!api|_next|brand|favicon|manifest.webmanifest).*)'] };

@@ -5,16 +5,15 @@ import { readiness, storefrontBookingStatus } from '@/server/domains/onboarding/
 import { hasCapability } from '@/server/tenancy/access';
 import { formatDate } from '@/shared/format';
 import { withTenant } from '@/server/db/client';
-import { OverviewWidgets } from '@/ui/workspace/OverviewWidgets';
-import { BusinessOverview } from '@/ui/business/BusinessOverview';
+import { Dashboard } from '@/ui/dashboard/Dashboard';
 
 export const metadata = { title: 'Overview' };
 
 /**
- * Workspace overview: KPIs, 7-day charts, next appointments, staff today,
- * reviews, plan nudge and the store QR (business or independent-expert
- * variant, capability-gated, branch-aware). The readiness checklist stays on
- * top for businesses that are not ready yet; quick links remain at the bottom.
+ * Workspace overview. The readiness checklist stays on top for businesses that
+ * are not ready yet; below it each member's own customisable dashboard (task N4):
+ * KPIs, charts, appointments, team, reviews, finance charts, store QR and quick
+ * links (business or independent-expert variant, capability-gated, branch-aware).
  */
 export default async function Overview({ params }: { params: Promise<{ tenantSlug: string }> }) {
   const { tenantSlug } = await params;
@@ -47,11 +46,7 @@ export default async function Overview({ params }: { params: Promise<{ tenantSlu
           {access.status === 'onboarding' ? <Link href={`/app/${tenantSlug}/onboarding`} className="mt-3 inline-block rounded-lg bg-primary px-4 py-2 text-sm text-on-primary">{t('nav.onboarding')}</Link> : null}
         </section>
       ) : null}
-      <BusinessOverview />
-      <section aria-label={t('business.overview.quick_links')}>
-        <h2 className="mb-2 text-sm font-semibold text-ink-muted">{t('business.overview.quick_links')}</h2>
-        <OverviewWidgets />
-      </section>
+      <Dashboard />
     </div>
   );
 }
