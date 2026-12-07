@@ -7,12 +7,14 @@ import { useApiQuery } from '../hooks';
 import { BranchFinanceCard, type BranchFinance } from '../business/BranchFinanceCard';
 import { Alert, Badge, ErrorState, LoadingState } from '../components/feedback';
 import { Card } from '../components/layout';
-import { BarList } from '../analytics/charts';
+import { CategoryChart } from '../analytics/CategoryChart';
 import { useAccess } from '../shell/access-context';
 import { useFmt } from '../commerce/common';
 import { TestValueBadge, isTestLabel } from '../engagement/shared';
 import { DailyBars, PeriodPicker, usePeriod } from './common';
 import { cx } from '../components/cx';
+import type { Review } from './PolicyTab';
+import { useCategoryData } from './PolicyCharts';
 
 type Amount = { amount_minor: number | null };
 export type Report = {
@@ -35,6 +37,10 @@ export type Report = {
   daily: Array<{ date: string; collections_minor: number; expenses_minor: number }>;
 };
 
+/** Fixed colour per entity (never by rank), so a method or category keeps its colour between periods. */
+const METHOD_SLOT: Record<string, number> = { card: 1, mada: 2, apple_pay: 3, cash: 4, pos_terminal: 5, tabby: 6, tamara: 7, gift_card: 8, on_site: 4, sandbox: 8 };
+const EXPENSE_SLOT: Record<string, number> = { rent: 1, salaries: 2, supplies: 3, marketing: 4, utilities: 5, equipment: 6, fees: 7, other: 8 };
+
 function Tile({ label, value, hint, tone, badge }: { label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: 'warn' | 'muted'; badge?: ReactNode }) {
   return (
     <div className="flex flex-col rounded-xl border border-line bg-surface p-3 sm:p-4">
@@ -52,6 +58,9 @@ export function OverviewTab() {
   const { period, setPeriod, valid } = usePeriod('last_30');
   const q = useApiQuery<Report>(['fin-report', access.slug, period.from, period.to], valid ? access.api(`/finance/report?from=${period.from}&to=${period.to}`) : null);
   const r = q.data;
+  // N3: the policy categories (where each riyal of revenue went) for the same period.
+  const rq = useApiQuery<Review>(['finance-policy', access.slug, period.from, period.to], valid ? access.api(`/finance/policy/review?from=${period.from}&to=${period.to}`) : null);
+  const structure = useCategoryData(rq.data);
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,14 +124,20 @@ export function OverviewTab() {
             <p className="mt-2 text-xs text-ink-muted">{t('fe.overview.chart_note', { tz: r.period.timezone })}</p>
           </Card>
 
+          {rq.data && structure.length ? (
+            <Card title={t('fpolicy.chart_categories')}>
+              <CategoryChart hideTitle title={t('fpolicy.chart_categories')} data={structure} format={(v) => money(v)} shareBase={rq.data.revenue_minor} defaultKind="donut" testId="report-chart-structure" />
+            </Card>
+          ) : null}
+
           <div className="grid gap-4 md:grid-cols-2">
             <Card title={t('fe.overview.by_method')}>
-              <BarList label={t('fe.overview.by_method')} empty={t('fe.overview.none')} format={(v) => money(v)}
-                items={r.collections.by_method.map((m) => ({ key: m.method, label: t(`fe.methods.${m.method}`), value: Number(m.v) }))} />
+              <CategoryChart hideTitle title={t('fe.overview.by_method')} format={(v) => money(v)} testId="report-chart-methods"
+                data={r.collections.by_method.map((m) => ({ key: m.method, label: t(`fe.methods.${m.method}`), value: Number(m.v), slot: METHOD_SLOT[m.method] ?? 8 }))} />
             </Card>
             <Card title={t('fe.overview.by_category')}>
-              <BarList label={t('fe.overview.by_category')} empty={t('fe.overview.none')} format={(v) => money(v)}
-                items={r.expenses.by_category.map((c) => ({ key: c.category, label: t(`finance.categories.${c.category}`), value: Number(c.v) }))} />
+              <CategoryChart hideTitle title={t('fe.overview.by_category')} format={(v) => money(v)} testId="report-chart-expenses"
+                data={r.expenses.by_category.map((c) => ({ key: c.category, label: t(`finance.categories.${c.category}`), value: Number(c.v), slot: EXPENSE_SLOT[c.category] ?? 8 }))} />
             </Card>
           </div>
 

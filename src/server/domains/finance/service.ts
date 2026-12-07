@@ -10,6 +10,7 @@ import { storage } from '../../infra/storage';
 import { featureEnabled, type TenantAccess } from '../../tenancy/access';
 import { inventoryValuation } from '../commerce';
 import { post } from './journal';
+import { EXPENSE_POLICY_CATEGORY } from '@/shared/schemas/finance-policy';
 
 // ── Expenses (void with reason; never deleted) ──────────────────────────────
 export const expenseInput = z.object({
@@ -19,13 +20,29 @@ export const expenseInput = z.object({
   incurred_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   description: z.string().trim().max(500).optional(),
   receipt_asset_id: z.string().uuid().nullable().optional(),
+  /** Task N2: the financial-policy sub-item this expense counts toward. */
+  policy_item_id: z.string().uuid().nullable().optional(),
 }).strict();
+
+/**
+ * Task N2: a sub-item must be live and belong to the policy category that holds this
+ * expense category (e.g. rent → operating), or the parent's actual and its sub-items
+ * would disagree.
+ */
+export async function assertPolicyItemFor(trx: Tx, itemId: string | null | undefined, expenseCategory: string) {
+  if (!itemId) return null;
+  const item = await trx.selectFrom('finance_policy_items').select(['id', 'category']).where('id', '=', itemId).where('archived_at', 'is', null).executeTakeFirst();
+  if (!item) throw Errors.notFound('policy_item');
+  if (EXPENSE_POLICY_CATEGORY[expenseCategory] !== item.category) throw Errors.invalid('policy_item_category_mismatch', 'That sub-item belongs to another category');
+  return item.id;
+}
 
 export async function recordExpense(access: TenantAccess, actor: AuditActor, input: z.infer<typeof expenseInput>) {
   return withTenant(access.tenantId, async (trx) => {
+    const policyItemId = await assertPolicyItemFor(trx, input.policy_item_id, input.category);
     const e = await trx.insertInto('expenses').values({
       tenant_id: access.tenantId, branch_id: input.branch_id ?? null, category: input.category, amount_minor: input.amount_minor, incurred_on: input.incurred_on,
-      description: input.description ?? null, receipt_asset_id: input.receipt_asset_id ?? null, recorded_by: actor.userId,
+      description: input.description ?? null, receipt_asset_id: input.receipt_asset_id ?? null, recorded_by: actor.userId, policy_item_id: policyItemId,
     }).returningAll().executeTakeFirstOrThrow();
     await post(trx, access.tenantId, { type: 'expense', id: e.id }, [{ account: 'operating_expenses', debit: e.amount_minor }, { account: 'cash_on_hand', credit: e.amount_minor }],
       { createdBy: actor.userId, occurredAt: new Date(`${input.incurred_on}T12:00:00Z`), memo: input.category });
@@ -46,6 +63,19 @@ export async function voidExpense(access: TenantAccess, actor: AuditActor, id: s
       { createdBy: actor.userId, reversesGroupId: orig?.entry_group_id ?? null, memo: reason });
     await audit(trx, actor, 'finance.expense_voided', { tenantId: access.tenantId, targetType: 'expense', targetId: id, data: { reason } });
     return { id, voided: true };
+  });
+}
+
+/** Task N2: (re)assigns an expense to a financial-policy sub-item, or clears it. */
+export async function setExpensePolicyItem(access: TenantAccess, actor: AuditActor, id: string, itemId: string | null) {
+  return withTenant(access.tenantId, async (trx) => {
+    const e = await trx.selectFrom('expenses').select(['id', 'category', 'voided_at', 'policy_item_id']).where('id', '=', id).forUpdate().executeTakeFirst();
+    if (!e) throw Errors.notFound('expense');
+    if (e.voided_at) throw Errors.conflict('already_void');
+    const next = await assertPolicyItemFor(trx, itemId, e.category);
+    const row = await trx.updateTable('expenses').set({ policy_item_id: next, updated_at: new Date() }).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
+    await audit(trx, actor, 'finance.expense_item_set', { tenantId: access.tenantId, targetType: 'expense', targetId: id, data: { from: e.policy_item_id, to: next } });
+    return row;
   });
 }
 
