@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n/client';
  * One chart, several forms (N3). Parts-of-a-whole data — category amounts with
  * an optional target each — shown as horizontal bars (with a target tick),
  * a donut, or a plain table. Colour follows the entity: callers give each datum
- * a fixed series slot (1–8, tokens --color-series-N, validated for light and
+ * a fixed series slot (1–8, variables --chart-N in globals.css, validated for light and
  * dark) or 'rest' for the neutral remainder slice, so switching the form or
  * filtering never repaints a category. Every form names its values in text
  * (direct labels / legend with values / table), so nothing relies on colour.
@@ -26,7 +26,7 @@ export type ChartDatum = {
   hint?: ReactNode;
 };
 
-export const seriesColor = (slot: number | 'rest') => (slot === 'rest' ? 'var(--color-series-rest)' : `var(--color-series-${((slot - 1) % 8) + 1})`);
+export const seriesColor = (slot: number | 'rest') => (slot === 'rest' ? 'var(--chart-rest)' : `var(--chart-${((slot - 1) % 8) + 1})`);
 
 const KIND_ICON = { bar: BarChart3, donut: PieChart, table: Table2 } as const;
 

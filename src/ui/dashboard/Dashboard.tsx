@@ -10,13 +10,15 @@ import { api } from '../api';
 import { useApiQuery, useErrorMessage, useUnsavedChangesWarning } from '../hooks';
 import { useAccess } from '../shell/access-context';
 import { Button, IconButton } from '../components/button';
-import { Select } from '../components/form';
 import { Alert, EmptyState, ErrorState, LoadingState } from '../components/feedback';
 import { ConfirmDialog, Dialog } from '../components/overlay';
 import { useToast } from '../components/toast';
 import { cx } from '../components/cx';
 import { PlanNudge, overviewKey, type OverviewData } from '../business/BusinessOverview';
 import { SPAN, WIDGETS, defaultWidgets, newWidget, usable, type WidgetCtx } from './registry';
+
+/** Compact select for the widget toolbar (the form Select is sized for forms). */
+const MINI = 'h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-xs text-ink focus-visible:outline-2 focus-visible:outline-highlight';
 
 const layoutKey = (slug: string) => ['dashboard-layout', slug];
 
@@ -130,22 +132,28 @@ export function Dashboard() {
                 draggable={editing} onDragStart={() => setDragId(w.id)} onDragEnd={() => setDragId(null)}
                 onDragOver={editing ? (e) => e.preventDefault() : undefined} onDrop={editing ? (e) => onDrop(e, i) : undefined}>
                 {editing ? (
-                  <div className="mb-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-surface-muted p-1.5 text-xs" data-testid="widget-toolbar">
-                    <span className="cursor-grab text-ink-muted" title={t('dash.drag', { name: name(w) })} aria-hidden><GripVertical className="size-4" /></span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{name(w)}</span>
-                    <IconButton label={t('dash.move_up', { name: name(w) })} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUp className="size-4" /></IconButton>
-                    <IconButton label={t('dash.move_down', { name: name(w) })} disabled={i === widgets.length - 1} onClick={() => move(i, i + 1)}><ArrowDown className="size-4" /></IconButton>
-                    {def.sizes.length > 1 ? (
-                      <Select aria-label={t('dash.size_of', { name: name(w) })} value={w.size} onChange={(e) => update(w.id, { size: e.target.value as WidgetSize })} className="h-8 w-auto py-0 text-xs">
-                        {def.sizes.map((s) => <option key={s} value={s}>{t(`dash.sizes.${s}`)}</option>)}
-                      </Select>
+                  <div className="mb-2 flex flex-col gap-1 rounded-xl bg-surface-muted p-1.5 text-xs" data-testid="widget-toolbar">
+                    <div className="flex items-center gap-1">
+                      <span className="cursor-grab text-ink-muted" title={t('dash.drag', { name: name(w) })} aria-hidden><GripVertical className="size-4" /></span>
+                      <span className="min-w-0 flex-1 truncate font-medium" title={name(w)}>{name(w)}</span>
+                      <IconButton label={t('dash.move_up', { name: name(w) })} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUp className="size-4" /></IconButton>
+                      <IconButton label={t('dash.move_down', { name: name(w) })} disabled={i === widgets.length - 1} onClick={() => move(i, i + 1)}><ArrowDown className="size-4" /></IconButton>
+                      <IconButton label={t('dash.remove', { name: name(w) })} onClick={() => remove(w.id)}><Trash2 className="size-4" /></IconButton>
+                    </div>
+                    {def.sizes.length > 1 || (def.views && def.views.length > 1) ? (
+                      <div className="flex gap-1">
+                        {def.sizes.length > 1 ? (
+                          <select aria-label={t('dash.size_of', { name: name(w) })} value={w.size} onChange={(e) => update(w.id, { size: e.target.value as WidgetSize })} className={MINI}>
+                            {def.sizes.map((s) => <option key={s} value={s}>{t(`dash.sizes.${s}`)}</option>)}
+                          </select>
+                        ) : null}
+                        {def.views && def.views.length > 1 ? (
+                          <select aria-label={t('dash.view_of', { name: name(w) })} value={w.view ?? def.view} onChange={(e) => update(w.id, { view: e.target.value as WidgetView })} className={MINI}>
+                            {def.views.map((v) => <option key={v} value={v}>{t(`dash.views.${v}`)}</option>)}
+                          </select>
+                        ) : null}
+                      </div>
                     ) : null}
-                    {def.views && def.views.length > 1 ? (
-                      <Select aria-label={t('dash.view_of', { name: name(w) })} value={w.view ?? def.view} onChange={(e) => update(w.id, { view: e.target.value as WidgetView })} className="h-8 w-auto py-0 text-xs">
-                        {def.views.map((v) => <option key={v} value={v}>{t(`dash.views.${v}`)}</option>)}
-                      </Select>
-                    ) : null}
-                    <IconButton label={t('dash.remove', { name: name(w) })} onClick={() => remove(w.id)}><Trash2 className="size-4" /></IconButton>
                   </div>
                 ) : null}
                 {/* While customizing, the widget is a preview: its links and controls are inert. */}
