@@ -353,9 +353,18 @@ export async function listResources(access: TenantAccess) {
   }));
 }
 
-export async function createResourceType(access: TenantAccess, actor: AuditActor, input: { name_ar?: string | null; name_en?: string | null }) {
+/** Seats (chairs, stations, rooms) vs devices, from the name — the same rule as migration 0892; the owner can change it. */
+export function inferResourceRole(nameAr?: string | null, nameEn?: string | null): 'seat' | 'device' | 'other' {
+  const en = nameEn ?? '', ar = nameAr ?? '';
+  if (/(chair|seat|station|bed|room)/i.test(en) || /(كرسي|مقعد|محطة|سرير|غرفة)/.test(ar)) return 'seat';
+  if (/(device|dryer|steamer|wash|machine|lamp)/i.test(en) || /(جهاز|سشوار|مجفف|بخار|مغسلة|غسيل)/.test(ar)) return 'device';
+  return 'other';
+}
+
+export async function createResourceType(access: TenantAccess, actor: AuditActor, input: { name_ar?: string | null; name_en?: string | null; role?: 'seat' | 'device' | 'other' }) {
   return withTenant(access.tenantId, async (trx) => {
-    const r = await trx.insertInto('resource_types').values({ tenant_id: access.tenantId, name_ar: input.name_ar ?? null, name_en: input.name_en ?? null }).returningAll().executeTakeFirstOrThrow();
+    const role = input.role ?? inferResourceRole(input.name_ar, input.name_en);
+    const r = await trx.insertInto('resource_types').values({ tenant_id: access.tenantId, name_ar: input.name_ar ?? null, name_en: input.name_en ?? null, role }).returningAll().executeTakeFirstOrThrow();
     await audit(trx, actor, 'resource_type.created', { tenantId: access.tenantId, targetType: 'resource_type', targetId: r.id });
     return r;
   });

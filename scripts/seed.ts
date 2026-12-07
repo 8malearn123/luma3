@@ -301,6 +301,9 @@ async function main() {
   const chair1 = await createResource(access, actor, { branch_id: noura.branchId, resource_type_id: chairType.id, name: 'كرسي 1' });
   await createResource(access, actor, { branch_id: noura.branchId, resource_type_id: chairType.id, name: 'كرسي 2' });
   const steamer = await createResource(access, actor, { branch_id: noura.branchId, resource_type_id: deviceType.id, name: 'جهاز بخار للبشرة' });
+  // Seat consumables (M5): two hair dryers that can be assigned to a chair for a time window.
+  const dryerType = await createResourceType(access, actor, { name_ar: 'سشوار', name_en: 'Hair dryer', role: 'device' });
+  for (const n of [1, 2]) await createResource(access, actor, { branch_id: noura.branchId, resource_type_id: dryerType.id, name: `سشوار ${n}` });
   await setLinks(access, actor, { resource_id: chair1.id, staff_ids: [huda] });
   const station = await createLocation(access, actor, { kind: 'station', name: 'محطة كرسي 1', code: 'ST-1', resource_ids: [chair1.id] });
   const shampoo = await withTenant(noura.tenantId, (trx) => trx.selectFrom('product_variants').select('id').where('sku', '=', 'SH-250').executeTakeFirstOrThrow());

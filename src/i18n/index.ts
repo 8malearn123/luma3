@@ -31,13 +31,14 @@ import { hosting } from './messages/hosting';
 import { loomUx } from './messages/loom_ux';
 import { workspaceMode } from './messages/workspace_mode';
 import { workPlan } from './messages/work_plan';
+import { seatsPolicy } from './messages/seats_policy';
 
 /**
  * Translation dictionary. Arabic is the primary language; English mirrors it.
  * Each domain owns one file in ./messages exporting { ar, en } with identical
  * keys (checked by tests/unit/i18n.test.ts).
  */
-export const dictionaries = [common, errors, auth, dashboard, onboarding, marketingSite, operations, commerce, policy, platform, builder, marketing, bookingsUi, catalogTeamUi, financeEngagementUi, payroll, hr, market, admin, customer, business, expert, loom, loomMemory, loomPlanner, loomRadar, loomConnectors, loomModels, inventoryOps, hosting, loomUx, workspaceMode, workPlan] as const;
+export const dictionaries = [common, errors, auth, dashboard, onboarding, marketingSite, operations, commerce, policy, platform, builder, marketing, bookingsUi, catalogTeamUi, financeEngagementUi, payroll, hr, market, admin, customer, business, expert, loom, loomMemory, loomPlanner, loomRadar, loomConnectors, loomModels, inventoryOps, hosting, loomUx, workspaceMode, workPlan, seatsPolicy] as const;
 
 export type Locale = 'ar' | 'en';
 export const LOCALES: Locale[] = ['ar', 'en'];
