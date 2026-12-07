@@ -119,6 +119,9 @@ export async function getService(access: TenantAccess, id: string) {
 async function setServiceStaff(trx: Tx, tenantId: string, serviceId: string, staff: NonNullable<z.infer<typeof serviceInput>['staff']>) {
   await trx.deleteFrom('service_staff').where('service_id', '=', serviceId).execute();
   if (staff.length) {
+    // Task M3: employees (reception, IT, cleaning, ...) never perform services (a DB trigger backs this up).
+    const employees = await trx.selectFrom('staff_profiles').select('id').where('id', 'in', staff.map((s) => s.staff_id)).where('staff_kind', '=', 'employee').execute();
+    if (employees.length) throw Errors.invalid('employee_no_services', 'Employees do not perform services', { staff_ids: employees.map((e) => e.id) });
     // Composite FK (tenant_id, staff_id) rejects another tenant's staff ids.
     await trx.insertInto('service_staff').values(staff.map((s) => ({
       tenant_id: tenantId, service_id: serviceId, staff_id: s.staff_id,

@@ -31,7 +31,7 @@ export async function setLinks(access: TenantAccess, actor: AuditActor, input: {
     if (!r) throw Errors.notFound('resource');
     const ids = [...new Set(input.staff_ids)];
     if (ids.length) {
-      const ok = await trx.selectFrom('staff_profiles').select('id').where('id', 'in', ids).where('archived_at', 'is', null).execute();
+      const ok = await trx.selectFrom('staff_profiles').select('id').where('id', 'in', ids).where('archived_at', 'is', null).where('staff_kind', '<>', 'employee').execute();
       if (ok.length !== ids.length) throw Errors.notFound('staff');
     }
     await trx.deleteFrom('resource_staff_links').where('resource_id', '=', r.id).execute();

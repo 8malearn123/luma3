@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { DateTime } from 'luxon';
 import { useI18n } from '@/i18n/client';
 import { formatDateTime, formatMoney, formatTime } from '@/shared/format';
@@ -26,7 +26,7 @@ export type BookingRow = {
   payment_status?: string; total_minor?: number; paid_minor?: number;
 };
 
-export type StaffRow = { id: string; display_name: string; display_name_en: string | null; is_active: boolean; branch_ids: string[]; service_ids: string[] };
+export type StaffRow = { id: string; display_name: string; display_name_en: string | null; is_active: boolean; branch_ids: string[]; service_ids: string[]; staff_kind?: string };
 export type BranchRow = { id: string; name: string; timezone: string; status: string; is_primary: boolean };
 
 const TONES: Record<string, 'neutral' | 'ok' | 'warn' | 'danger' | 'info' | 'brand'> = {
@@ -64,7 +64,10 @@ export function useBookingFmt() {
 export function useStaffList() {
   const access = useAccess();
   const allowed = access.can('staff.edit', 'schedule.manage', 'bookings.view_all', 'bookings.manage', 'catalog.edit');
-  return useApiQuery<StaffRow[]>(['staff', access.slug], allowed ? access.api('/staff') : null);
+  const q = useApiQuery<StaffRow[]>(['staff', access.slug], allowed ? access.api('/staff') : null);
+  // Bookings are only ever with specialists / assistants: employees (task M3) never appear as a column or filter.
+  const data = useMemo(() => q.data?.filter((s) => s.staff_kind !== 'employee'), [q.data]);
+  return { ...q, data };
 }
 
 export function useBranches() {

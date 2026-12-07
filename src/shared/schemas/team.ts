@@ -2,6 +2,13 @@ import { z } from 'zod';
 
 const txt = (n: number) => z.string().trim().max(n);
 
+export const STAFF_KINDS = ['specialist', 'assistant', 'employee'] as const;
+export type StaffKind = (typeof STAFF_KINDS)[number];
+/** Departments of non-bookable employees (task M3). */
+export const DEPARTMENTS = ['reception', 'it', 'cleaning', 'maintenance', 'administration', 'security', 'accounting', 'other'] as const;
+export type Department = (typeof DEPARTMENTS)[number];
+export const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contract', 'temporary'] as const;
+
 export const staffInput = z.object({
   display_name: txt(120).min(1),
   display_name_en: txt(120).optional().nullable(),
@@ -13,10 +20,17 @@ export const staffInput = z.object({
   is_public: z.boolean().default(true),
   branch_ids: z.array(z.string().uuid()).max(20).optional(),
   service_ids: z.array(z.string().uuid()).max(300).optional(),
+  // Task M3: specialists / assistants (bookable) vs employees (IT, reception, cleaning, ...).
+  staff_kind: z.enum(STAFF_KINDS).default('specialist'),
+  department: z.enum(DEPARTMENTS).nullable().optional(),
+  job_phone: z.string().trim().regex(/^\+?[0-9 ()-]{6,20}$/).nullable().optional(),
+  job_email: z.string().trim().max(254).email().nullable().optional(),
+  hire_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  employment_type: z.enum(EMPLOYMENT_TYPES).nullable().optional(),
 });
 
 /** PATCH: no defaults, so omitted fields (e.g. is_public) are never reset. */
-export const staffPatch = staffInput.extend({ is_public: z.boolean() }).partial().extend({ is_active: z.boolean().optional() });
+export const staffPatch = staffInput.extend({ is_public: z.boolean(), staff_kind: z.enum(STAFF_KINDS) }).partial().extend({ is_active: z.boolean().optional() });
 
 /** Fields a specialist may change on her own profile. */
 export const ownProfilePatch = z.object({

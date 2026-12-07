@@ -20,7 +20,7 @@ import type { Category } from './CategoriesPanel';
 import type { ServiceRow } from './ServicesPage';
 import { ArchiveImpactNote } from '../builder/BookingStatusBanner';
 
-type Staff = { id: string; display_name: string; display_name_en: string | null; is_active: boolean };
+type Staff = { id: string; display_name: string; display_name_en: string | null; is_active: boolean; staff_kind?: string };
 type ResourcesData = { types: Array<{ id: string; name_ar: string | null; name_en: string | null }>; resources: Array<{ id: string; resource_type_id: string; is_active: boolean }> };
 type Branch = { id: string; name: string; status: string };
 type StaffLink = { on: boolean; price: number | null; duration: string };
@@ -148,7 +148,8 @@ function ServiceForm({ service, categories, onClose, refetch }: { service: Servi
     } catch (e) { setErr(e); } finally { setBusy(false); }
   }
 
-  const staffRows = (staffQ.data ?? []).filter((s) => s.is_active || form.staff[s.id]?.on);
+  // Employees (reception, IT, cleaning, ...) never perform services (task M3).
+  const staffRows = (staffQ.data ?? []).filter((s) => s.staff_kind !== 'employee' && (s.is_active || form.staff[s.id]?.on));
   const title = isNew ? t('catalog_ui.new_service') : pick(service!.name_ar, service!.name_en);
 
   return (

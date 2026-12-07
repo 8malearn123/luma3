@@ -245,10 +245,10 @@ export async function sendQuote(access: TenantAccess, actor: AuditActor, id: str
     if (e.status === 'expired' && e.quoted_at == null) throw Errors.conflict('invalid_transition');
     if (e.starts_at <= new Date()) throw Errors.invalid('in_past', 'The event date has passed');
     const staffId = input.staff_id ?? access.staffProfileId
-      ?? (await trx.selectFrom('staff_profiles').select('id').where('archived_at', 'is', null).where('is_active', '=', true).orderBy('sort').orderBy('created_at').executeTakeFirst())?.id;
+      ?? (await trx.selectFrom('staff_profiles').select('id').where('archived_at', 'is', null).where('is_active', '=', true).where('staff_kind', '<>', 'employee').orderBy('sort').orderBy('created_at').executeTakeFirst())?.id;
     if (!staffId) throw Errors.invalid('staff_required', 'Choose who will do this event');
-    const staff = await trx.selectFrom('staff_profiles').select(['id', 'is_active', 'archived_at']).where('id', '=', staffId).executeTakeFirst();
-    if (!staff || !staff.is_active || staff.archived_at) throw Errors.invalid('staff_unavailable');
+    const staff = await trx.selectFrom('staff_profiles').select(['id', 'is_active', 'archived_at', 'staff_kind']).where('id', '=', staffId).executeTakeFirst();
+    if (!staff || !staff.is_active || staff.archived_at || staff.staff_kind === 'employee') throw Errors.invalid('staff_unavailable');
     const endsAt = new Date(e.starts_at.getTime() + input.duration_min * 60_000);
     const occ = occupied({ starts_at: e.starts_at, ends_at: endsAt, prep_before_min: input.prep_before_min, prep_after_min: input.prep_after_min });
     const busy = await staffBusy(trx, staffId, occ.s, occ.e, e.id);

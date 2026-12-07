@@ -114,7 +114,7 @@ export async function expireLapsed(trx: Tx, now = new Date(), filter: { resource
 async function guestStaffId(trx: Tx, access: TenantAccess) {
   if (access.staffProfileId) return access.staffProfileId;
   const s = await trx.selectFrom('staff_profiles').select('id').where('tenant_id', '=', access.tenantId).where('archived_at', 'is', null).where('is_active', '=', true)
-    .orderBy('sort').orderBy('created_at').executeTakeFirst();
+    .where('staff_kind', '<>', 'employee').orderBy('sort').orderBy('created_at').executeTakeFirst();
   if (!s) throw Errors.invalid('provider_profile_required', 'Your workspace needs a provider profile to book a space');
   return s.id;
 }

@@ -132,7 +132,7 @@ async function rawIndicators(trx: Tx, tenantId: string, start: Date, end: Date, 
       (select count(*) from complaints c where c.staff_id = sp.id)::int as complaints,
       spc.category_id as specialty_id, spc.name_ar as specialty_ar, spc.name_en as specialty_en
     from staff_profiles sp left join specialty spc on spc.staff_id = sp.id
-    where sp.tenant_id = ${tenantId} and sp.archived_at is null
+    where sp.tenant_id = ${tenantId} and sp.archived_at is null and sp.staff_kind <> 'employee'
       ${staffIds ? sql`and sp.id = any(${staffIds}::uuid[])` : sql``}
     order by sp.sort, sp.created_at`.execute(trx);
   return r.rows;

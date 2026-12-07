@@ -136,7 +136,7 @@ async function main() {
   const nails = await cat('nails', 'الأظافر', 'Nails');
   const makeup = await cat('makeup', 'المكياج', 'Makeup');
 
-  const staff = async (name: string, en: string, title: string) => (await createStaff(access, actor, { display_name: name, display_name_en: en, title_ar: title, is_public: true })).id;
+  const staff = async (name: string, en: string, title: string) => (await createStaff(access, actor, { display_name: name, display_name_en: en, title_ar: title, is_public: true, staff_kind: 'specialist' })).id;
   const sara = await staff('سارة', 'Sara', 'أخصائية شعر');
   const huda = await staff('هدى', 'Huda', 'أخصائية أظافر');
   const maha = await staff('مها', 'Maha', 'خبيرة مكياج');
@@ -144,6 +144,14 @@ async function main() {
   await setWeeklyHours(access, actor, sara, { branch_id: noura.branchId, ranges: week([0, 1, 2, 3, 4, 6], '10:00', '18:00'), breaks: week([0, 1, 2, 3, 4, 6], '14:00', '14:30').map((b) => ({ ...b })) });
   await setWeeklyHours(access, actor, huda, { branch_id: noura.branchId, ranges: week([0, 1, 2, 3, 4], '12:00', '21:00'), breaks: [] });
   await setWeeklyHours(access, actor, maha, { branch_id: noura.branchId, ranges: week([3, 4, 6], '14:00', '22:00'), breaks: [] });
+  // Task M3: employees who are not beauty specialists (never bookable, not on the storefront).
+  const employee = async (name: string, en: string, title: string, department: 'reception' | 'cleaning' | 'it', phone: string) =>
+    (await createStaff(access, actor, { display_name: name, display_name_en: en, title_ar: title, is_public: false, staff_kind: 'employee', department, job_phone: phone, employment_type: 'full_time', hire_date: '2026-01-15' })).id;
+  const reem = await employee('ريم', 'Reem', 'موظفة استقبال', 'reception', '+966500000101');
+  const latifa = await employee('لطيفة', 'Latifa', 'عاملة نظافة', 'cleaning', '+966500000102');
+  await employee('منيرة', 'Munira', 'دعم تقني', 'it', '+966500000103');
+  await setWeeklyHours(access, actor, reem, { branch_id: noura.branchId, ranges: week([0, 1, 2, 3, 4, 6], '10:00', '22:00'), breaks: [] });
+  await setWeeklyHours(access, actor, latifa, { branch_id: noura.branchId, ranges: week([0, 1, 2, 3, 4, 6], '09:00', '17:00'), breaks: [] });
 
   const svc = async (b: Parameters<typeof createService>[2]) => (await createService(access, actor, b)).id;
   const cut = await svc({ name_ar: 'قص وتصفيف', name_en: 'Cut & style', category_id: hair, price_minor: 15000, duration_min: 60, buffer_after_min: 10, cost_minor: 2000, staff: [{ staff_id: sara }], price_display: 'fixed', is_active: true, is_visible: true, bookable_internally_when_hidden: true, booking_mode: 'individual', requires_manual_approval: false, buffer_before_min: 0 });

@@ -442,7 +442,7 @@ function ChairLinks() {
   const toast = useToast();
   const msg = useErrorMessage();
   const q = useApiQuery<Array<{ id: string; name: string; staff: Array<{ staff_id: string }> }>>(['hosting-links', access.slug], access.api('/hosting/links'));
-  const staff = useApiQuery<Array<{ id: string; display_name: string }>>(['staff', access.slug], access.api('/staff'));
+  const staff = useApiQuery<Array<{ id: string; display_name: string; staff_kind?: string }>>(['staff', access.slug], access.api('/staff'));
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const save = useApiMutation<string, unknown>((rid) => api(access.api('/hosting/links'), { method: 'PUT', body: { resource_id: rid, staff_ids: draft[rid] ?? [] } }), {
     onSuccess: async () => { await q.refetch(); toast({ tone: 'ok', text: t('hosting.saved') }); },
@@ -458,7 +458,7 @@ function ChairLinks() {
         const sel = draft[r.id] ?? r.staff.map((s) => s.staff_id);
         return (
           <Card key={r.id} title={r.name}>
-            <div className="flex flex-wrap gap-3">{(staff.data ?? []).map((s) => (
+            <div className="flex flex-wrap gap-3">{(staff.data ?? []).filter((s) => s.staff_kind !== 'employee').map((s) => (
               <Checkbox key={s.id} label={s.display_name} checked={sel.includes(s.id)} disabled={!access.can('hosting.manage')}
                 onChange={(v) => setDraft({ ...draft, [r.id]: v ? [...sel, s.id] : sel.filter((x) => x !== s.id) })} />))}</div>
             {access.can('hosting.manage') ? <Button className="mt-2" size="sm" onClick={() => save.mutate(r.id)}>{t('hosting.save_links')}</Button> : null}

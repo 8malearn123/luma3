@@ -30,7 +30,7 @@ type Detail = Row & {
   refunds: Array<{ id: string; amount_minor: number; status: string; reason: string }>;
 };
 type Settings = { enabled: boolean; default_deposit_bp: number; free_cancellation_days: number; quote_validity_days: number; max_people: number; intro_ar: string | null; intro_en: string | null };
-type Staff = { id: string; display_name: string; is_active: boolean; archived_at: string | null };
+type Staff = { id: string; display_name: string; is_active: boolean; archived_at: string | null; staff_kind?: string };
 
 const TONE: Record<string, 'neutral' | 'ok' | 'warn' | 'danger' | 'info' | 'brand'> = {
   requested: 'warn', quoted: 'info', pending_payment: 'warn', confirmed: 'ok', completed: 'brand', declined: 'neutral', expired: 'neutral', cancelled: 'danger',
@@ -168,7 +168,7 @@ function QuoteForm({ e, onCancel, onSaved }: { e: Detail; onCancel: () => void; 
   const { money } = useFmt();
   const settings = useApiQuery<Settings>(['event-settings', access.slug], access.api('/event-settings'));
   const staff = useApiQuery<Staff[] | { items: Staff[] }>(['fe-staff', access.slug], access.api('/staff'));
-  const staffList = (Array.isArray(staff.data) ? staff.data : staff.data?.items ?? []).filter((s) => s.is_active && !s.archived_at);
+  const staffList = (Array.isArray(staff.data) ? staff.data : staff.data?.items ?? []).filter((s) => s.is_active && !s.archived_at && s.staff_kind !== 'employee');
   const suggested = e.services.reduce((a, s) => a + s.price_minor, 0) * Math.max(1, e.people_count);
   const [f, setF] = useState({
     price: (e.subtotal_minor ?? (suggested || null)) as number | null, hours: String((e.duration_min ?? 180) / 60), prep: String(e.prep_before_min ?? 0),

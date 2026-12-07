@@ -75,6 +75,16 @@ const ar = {
     deactivate: 'إيقاف', activate: 'تفعيل', future_bookings_alert: 'لدى هذه الأخصائية {n} مواعيد قادمة تحتاج إعادة إسناد.', public_profile: 'ظاهرة في المتجر', title_field: 'المسمى', bio: 'النبذة',
     approve: 'موافقة', reject: 'رفض', affected: 'مواعيد متأثرة: {n}', invite_link_dev: 'رابط الدعوة (وضع التطوير):', invite_link_share: 'رابط الدعوة', invite_link_note: 'شاركيه مع المدعوّة بنفسك. لا يعمل إلا بعد دخولها بالبريد أو الجوال المؤكَّد الذي أرسلتِ إليه الدعوة.', has_login: 'لديها حساب دخول', no_login: 'بدون حساب دخول',
     capabilities: 'صلاحيات إضافية مفوّضة',
+    specialists_tab: 'إدارة الأخصائيات', employees_tab: 'إدارة الموظفين', new_employee: 'إضافة موظف',
+    kind: 'النوع', kinds: { specialist: 'أخصائية تجميل', assistant: 'مساعدة', employee: 'موظف (غير مقدّم خدمة)' },
+    kind_hint: 'الأخصائيات والمساعدات يقدّمن الخدمات ويظهرن في الحجز. الموظفون (استقبال، تقنية، نظافة، صيانة...) لهم ملف كامل وجدول وحضور ورواتب، لكن لا يُحجز معهم ولا يظهرون للعميلات.',
+    department: 'القسم', all_departments: 'كل الأقسام',
+    departments: { reception: 'الاستقبال', it: 'تقنية المعلومات', cleaning: 'النظافة', maintenance: 'الصيانة', administration: 'الإدارة', security: 'الأمن', accounting: 'المحاسبة', other: 'أخرى' },
+    job_phone: 'جوال العمل', job_email: 'بريد العمل', hire_date: 'تاريخ التعيين', employment_type: 'نوع التوظيف',
+    employment_types: { full_time: 'دوام كامل', part_time: 'دوام جزئي', contract: 'عقد', temporary: 'مؤقت' },
+    section_job: 'بيانات الوظيفة والتواصل', employees_empty: 'لا يوجد موظفون بعد', employees_empty_hint: 'أضيفي موظفي الاستقبال والتقنية والنظافة والصيانة وغيرهم هنا — لن يظهروا في الحجز أو المتجر.',
+    specialists_empty: 'لا توجد أخصائيات بعد', employee_note: 'الموظف لا يقدّم خدمات ولا يظهر في المتجر أو الحجز.', hr_file: 'الملف الوظيفي',
+    status: 'الحالة', active: 'نشط', login: 'الدخول', search: 'بحث بالاسم', n_employees: '{n} موظف',
   },
 };
 
@@ -156,6 +166,16 @@ const en: Shape<typeof ar> = {
     deactivate: 'Deactivate', activate: 'Activate', future_bookings_alert: 'This specialist has {n} upcoming appointments that need reassignment.', public_profile: 'Shown in store', title_field: 'Title', bio: 'Bio',
     approve: 'Approve', reject: 'Reject', affected: 'Affected appointments: {n}', invite_link_dev: 'Invitation link (development mode):', invite_link_share: 'Invitation link', invite_link_note: 'Share it with the invitee yourself. It only works after she signs in with the verified email or phone you invited.', has_login: 'Has a login', no_login: 'No login',
     capabilities: 'Delegated capabilities',
+    specialists_tab: 'Specialists management', employees_tab: 'Employees management', new_employee: 'Add employee',
+    kind: 'Type', kinds: { specialist: 'Beauty specialist', assistant: 'Assistant', employee: 'Employee (no services)' },
+    kind_hint: 'Specialists and assistants perform services and appear in booking. Employees (reception, IT, cleaning, maintenance...) have a full record, schedule, attendance and payroll, but are never booked or shown to customers.',
+    department: 'Department', all_departments: 'All departments',
+    departments: { reception: 'Reception', it: 'IT', cleaning: 'Cleaning', maintenance: 'Maintenance', administration: 'Administration', security: 'Security', accounting: 'Accounting', other: 'Other' },
+    job_phone: 'Work phone', job_email: 'Work email', hire_date: 'Hire date', employment_type: 'Employment type',
+    employment_types: { full_time: 'Full time', part_time: 'Part time', contract: 'Contract', temporary: 'Temporary' },
+    section_job: 'Job and contact details', employees_empty: 'No employees yet', employees_empty_hint: 'Add reception, IT, cleaning, maintenance and other staff here — they never appear in booking or the store.',
+    specialists_empty: 'No specialists yet', employee_note: 'An employee performs no services and is not shown in the store or booking.', hr_file: 'Employee file',
+    status: 'Status', active: 'Active', login: 'Login', search: 'Search by name', n_employees: '{n} employees',
   },
 };
 
